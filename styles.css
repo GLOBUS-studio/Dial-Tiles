@@ -1,0 +1,157 @@
+body {
+  min-width: 250px;
+  font-family: Arial, sans-serif;
+  background: #f7f7f7;
+  margin: 0;
+  padding: 10px;
+}
+h2 {
+  margin-top: 0;
+}
+.controls {
+  margin-bottom: 15px;
+}
+#addTileForm {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+#addTileForm input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+#addTileForm button {
+  padding: 6px 12px;
+  background: #1976d2;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#addTileForm button:hover {
+  background: #0d5aa7;
+}
+.grid-settings {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+.grid-settings select {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+}
+.backup-controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.backup-btn {
+  padding: 6px 12px;
+  background: #4caf50;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.backup-btn:hover {
+  background: #388e3c;
+}
+#tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  transition: gap 0.3s ease;
+}
+#tiles.gap-small {
+  gap: 6px;
+}
+#tiles.gap-medium {
+  gap: 12px;
+}
+#tiles.gap-large {
+  gap: 18px;
+}
+.tile {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.tile:hover {
+  box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+  transform: translateY(-2px);
+}
+.tile-content {
+  display: flex;
+  align-items: center;
+  flex-grow: 1;
+  padding-right: 24px;
+}
+.favicon {
+  width: 16px;
+  height: 16px;
+  margin-right: 10px;
+  min-width: 16px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.tile a {
+  color: #1976d2;
+  text-decoration: none;
+  font-weight: bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile .remove {
+  background: none;
+  border: none;
+  color: #d32f2f;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+.tile .remove:hover {
+  opacity: 1;
+}
+#tiles.size-small .tile {
+  width: calc(25% - 6px);
+  min-width: 120px;
+}
+#tiles.size-medium .tile {
+  width: calc(33.333% - 8px);
+  min-width: 150px;
+}
+#tiles.size-large .tile {
+  width: calc(50% - 9px);
+  min-width: 180px;
+}
+/* Для всплывающего окна */
+#openDial {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  background: #1976d2;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+#openDial:hover {
+  background: #0d5aa7;
+}

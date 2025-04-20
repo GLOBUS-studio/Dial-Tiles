@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Dial Tiles</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h2>Dial-плитки</h2>
+  <div class="controls">
+    <form id="addTileForm">
+      <input type="text" id="tileName" placeholder="Имя" required>
+      <input type="url" id="tileUrl" placeholder="URL" required>
+      <button type="submit">Добавить</button>
+    </form>
+    <div class="grid-settings">
+      <label>Настройка сетки:</label>
+      <select id="gridSize">
+        <option value="small">Маленькие плитки</option>
+        <option value="medium" selected>Средние плитки</option>
+        <option value="large">Большие плитки</option>
+      </select>
+      <select id="gridGap">
+        <option value="small">Малый отступ</option>
+        <option value="medium" selected>Средний отступ</option>
+        <option value="large">Большой отступ</option>
+      </select>
+    </div>
+    <div class="backup-controls">
+      <button id="exportTiles" class="backup-btn">Экспорт плиток</button>
+      <button id="importTiles" class="backup-btn">Импорт плиток</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+  </div>
+  <div id="tiles"></div>
+  <script src="dial.js"></script>
+</body>
+</html>

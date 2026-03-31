@@ -128,6 +128,20 @@ h2 {
 .tile .remove:hover {
   opacity: 1;
 }
+.tile .edit {
+  background: none;
+  border: none;
+  color: #1976d2;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+  margin-right: 2px;
+}
+.tile .edit:hover {
+  opacity: 1;
+}
 #tiles.size-small .tile {
   width: calc(25% - 6px);
   min-width: 120px;
@@ -154,4 +168,52 @@ h2 {
 }
 #openDial:hover {
   background: #0d5aa7;
+}
+
+/* Кнопка отмены редактирования */
+.cancel-btn {
+  padding: 6px 12px;
+  background: #757575;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-left: 4px;
+}
+.cancel-btn:hover {
+  background: #424242;
+}
+
+/* Статусные сообщения */
+#statusMsg {
+  min-height: 28px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  border-radius: 4px;
+  padding: 0 10px;
+  line-height: 28px;
+  transition: background 0.2s, color 0.2s;
+}
+#statusMsg.status-ok {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+#statusMsg.status-error {
+  background: #ffebee;
+  color: #c62828;
+}
+
+/* Drag & Drop */
+.tile[draggable="true"] {
+  cursor: grab;
+}
+.tile[draggable="true"]:active {
+  cursor: grabbing;
+}
+.tile.dragging {
+  opacity: 0.4;
+}
+.tile.drag-over {
+  outline: 2px dashed #1976d2;
+  outline-offset: 2px;
 }

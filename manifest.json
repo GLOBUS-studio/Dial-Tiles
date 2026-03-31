@@ -1,16 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Dial Tiles",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Создавайте dial-плитки с URL и именем, храните их в Google аккаунте.",
   "permissions": ["storage"],
   "action": {
     "default_popup": "popup.html"
   },
-  "web_accessible_resources": [
-    {
-      "resources": ["dial.html", "styles.css"],
-      "matches": ["<all_urls>"]
-    }
-  ]
+  "chrome_url_overrides": {
+    "newtab": "dial.html"
+  }
 }

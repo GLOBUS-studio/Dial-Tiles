@@ -7,11 +7,13 @@
 </head>
 <body>
   <h2>Dial-плитки</h2>
+  <div id="statusMsg" role="status" aria-live="polite"></div>
   <div class="controls">
     <form id="addTileForm">
       <input type="text" id="tileName" placeholder="Имя" required>
       <input type="url" id="tileUrl" placeholder="URL" required>
-      <button type="submit">Добавить</button>
+      <button type="submit" id="submitBtn">Добавить</button>
+      <button type="button" id="cancelEdit" class="cancel-btn" hidden>Отмена</button>
     </form>
     <div class="grid-settings">
       <label>Настройка сетки:</label>

@@ -1,219 +1,664 @@
+/* ============================================================
+   CSS custom properties (light theme defaults)
+   ============================================================ */
+:root {
+  --clr-primary:       #1976d2;
+  --clr-primary-dark:  #0d5aa7;
+  --clr-danger:        #d32f2f;
+  --clr-success-bg:    #e8f5e9;
+  --clr-success-text:  #2e7d32;
+  --clr-error-bg:      #ffebee;
+  --clr-error-text:    #c62828;
+  --clr-undo-bg:       #fff3e0;
+  --clr-undo-text:     #e65100;
+
+  --clr-bg:            #f7f7f7;
+  --clr-surface:       #ffffff;
+  --clr-border:        #cccccc;
+  --clr-text:          #212121;
+  --clr-text-muted:    #555555;
+  --clr-text-link:     #1976d2;
+  --clr-overlay:       rgba(0, 0, 0, 0.5);
+
+  --clr-tile-bg:       #ffffff;
+  --clr-tile-shadow:   rgba(0, 0, 0, 0.1);
+  --clr-tile-shadow-h: rgba(0, 0, 0, 0.15);
+  --clr-tile-editing:  #e3f2fd;
+  --clr-tile-editing-outline: #1976d2;
+
+  --clr-tab-active:    #1976d2;
+  --clr-tab-border:    #dddddd;
+  --clr-tab-bg:        #f0f0f0;
+  --clr-tab-add:       #4caf50;
+
+  --radius-sm:         4px;
+  --radius-md:         6px;
+  --shadow-tile:       0 2px 5px var(--clr-tile-shadow);
+  --shadow-tile-hover: 0 3px 8px var(--clr-tile-shadow-h);
+  --shadow-modal:      0 4px 20px rgba(0, 0, 0, 0.3);
+
+  --transition-fast:   0.15s ease;
+  --transition-std:    0.2s ease;
+  --transition-grid:   0.3s ease;
+}
+
+/* ============================================================
+   Dark theme — system preference (auto)
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --clr-bg:            #1a1a2e;
+    --clr-surface:       #16213e;
+    --clr-border:        #444444;
+    --clr-text:          #e0e0e0;
+    --clr-text-muted:    #aaaaaa;
+    --clr-text-link:     #64b5f6;
+
+    --clr-tile-bg:       #16213e;
+    --clr-tile-shadow:   rgba(0, 0, 0, 0.4);
+    --clr-tile-shadow-h: rgba(0, 0, 0, 0.5);
+    --clr-tile-editing:  #0f3460;
+    --clr-tile-editing-outline: #64b5f6;
+
+    --clr-tab-active:    #64b5f6;
+    --clr-tab-border:    #333333;
+    --clr-tab-bg:        #0f3460;
+    --clr-overlay:       rgba(0, 0, 0, 0.7);
+
+    --clr-success-bg:    #1b3a1d;
+    --clr-success-text:  #81c784;
+    --clr-error-bg:      #3b1c1c;
+    --clr-error-text:    #ef9a9a;
+    --clr-undo-bg:       #3b2a0e;
+    --clr-undo-text:     #ffb74d;
+  }
+}
+
+/* Dark theme — manual override */
+[data-theme="dark"] {
+  --clr-bg:            #1a1a2e;
+  --clr-surface:       #16213e;
+  --clr-border:        #444444;
+  --clr-text:          #e0e0e0;
+  --clr-text-muted:    #aaaaaa;
+  --clr-text-link:     #64b5f6;
+
+  --clr-tile-bg:       #16213e;
+  --clr-tile-shadow:   rgba(0, 0, 0, 0.4);
+  --clr-tile-shadow-h: rgba(0, 0, 0, 0.5);
+  --clr-tile-editing:  #0f3460;
+  --clr-tile-editing-outline: #64b5f6;
+
+  --clr-tab-active:    #64b5f6;
+  --clr-tab-border:    #333333;
+  --clr-tab-bg:        #0f3460;
+  --clr-overlay:       rgba(0, 0, 0, 0.7);
+
+  --clr-success-bg:    #1b3a1d;
+  --clr-success-text:  #81c784;
+  --clr-error-bg:      #3b1c1c;
+  --clr-error-text:    #ef9a9a;
+  --clr-undo-bg:       #3b2a0e;
+  --clr-undo-text:     #ffb74d;
+}
+
+/* Explicit light override */
+[data-theme="light"] {
+  --clr-bg:            #f7f7f7;
+  --clr-surface:       #ffffff;
+  --clr-border:        #cccccc;
+  --clr-text:          #212121;
+  --clr-text-muted:    #555555;
+  --clr-text-link:     #1976d2;
+  --clr-tile-bg:       #ffffff;
+  --clr-tile-shadow:   rgba(0, 0, 0, 0.1);
+  --clr-tile-shadow-h: rgba(0, 0, 0, 0.15);
+  --clr-tile-editing:  #e3f2fd;
+  --clr-tile-editing-outline: #1976d2;
+  --clr-tab-active:    #1976d2;
+  --clr-tab-border:    #dddddd;
+  --clr-tab-bg:        #f0f0f0;
+  --clr-overlay:       rgba(0, 0, 0, 0.5);
+  --clr-success-bg:    #e8f5e9;
+  --clr-success-text:  #2e7d32;
+  --clr-error-bg:      #ffebee;
+  --clr-error-text:    #c62828;
+  --clr-undo-bg:       #fff3e0;
+  --clr-undo-text:     #e65100;
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
-  min-width: 250px;
+  min-width: 280px;
   font-family: Arial, sans-serif;
-  background: #f7f7f7;
+  background: var(--clr-bg);
+  color: var(--clr-text);
   margin: 0;
   padding: 10px;
+  transition: background var(--transition-std), color var(--transition-std);
 }
-h2 {
+
+h1, h2 {
   margin-top: 0;
+  color: var(--clr-text);
 }
+
+/* ============================================================
+   Controls panel
+   ============================================================ */
 .controls {
   margin-bottom: 15px;
 }
+
 #addTileForm {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin-bottom: 10px;
 }
+
 #addTileForm input {
   flex: 1;
+  min-width: 120px;
   padding: 6px 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-sm);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  transition: border-color var(--transition-fast), background var(--transition-std);
 }
+
+#addTileForm input:focus {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 1px;
+  border-color: var(--clr-primary);
+}
+
 #addTileForm button {
   padding: 6px 12px;
-  background: #1976d2;
-  color: white;
+  background: var(--clr-primary);
+  color: #ffffff;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background var(--transition-fast);
 }
+
 #addTileForm button:hover {
-  background: #0d5aa7;
+  background: var(--clr-primary-dark);
 }
+
+#addTileForm button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Grid settings row */
 .grid-settings {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 10px;
   margin-bottom: 10px;
+  color: var(--clr-text-muted);
+  font-size: 13px;
 }
+
 .grid-settings select {
   padding: 4px 8px;
-  border-radius: 4px;
-  border: 1px solid #ccc;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--clr-border);
+  background: var(--clr-surface);
+  color: var(--clr-text);
 }
+
+/* Backup / import-export controls */
 .backup-controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 10px;
+  align-items: center;
 }
+
 .backup-btn {
   padding: 6px 12px;
   background: #4caf50;
-  color: white;
+  color: #ffffff;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background var(--transition-fast);
 }
+
 .backup-btn:hover {
   background: #388e3c;
 }
+
+/* Import options panel */
+.import-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--clr-surface);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-sm);
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--clr-text);
+}
+
+.import-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+/* ============================================================
+   Tile counter
+   ============================================================ */
+#tileCount {
+  font-size: 12px;
+  color: var(--clr-text-muted);
+  margin-left: auto;
+}
+
+#tileCount.at-limit {
+  color: var(--clr-danger);
+  font-weight: bold;
+}
+
+/* ============================================================
+   Search
+   ============================================================ */
+#searchTiles {
+  width: 100%;
+  max-width: 360px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-sm);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font-size: 14px;
+  transition: border-color var(--transition-fast);
+}
+
+#searchTiles:focus {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 1px;
+  border-color: var(--clr-primary);
+}
+
+/* ============================================================
+   Group tabs
+   ============================================================ */
+.group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid var(--clr-tab-border);
+  padding-bottom: 6px;
+}
+
+.group-tab {
+  padding: 5px 14px;
+  background: var(--clr-tab-bg);
+  color: var(--clr-text);
+  border: 1px solid var(--clr-tab-border);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.group-tab:hover {
+  background: var(--clr-primary);
+  color: #ffffff;
+  border-color: var(--clr-primary);
+}
+
+.group-tab.active {
+  background: var(--clr-primary);
+  color: #ffffff;
+  border-color: var(--clr-primary);
+  font-weight: bold;
+}
+
+.group-tab-add {
+  background: transparent;
+  color: #4caf50;
+  border: 1px dashed #4caf50;
+  font-size: 16px;
+  padding: 2px 10px;
+}
+
+.group-tab-add:hover {
+  background: #4caf50;
+  color: #ffffff;
+  border-color: #4caf50;
+}
+
+.group-tab-actions {
+  display: flex;
+  gap: 3px;
+}
+
+/* ============================================================
+   Status messages
+   ============================================================ */
+#statusMsg {
+  min-height: 32px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  line-height: 32px;
+  transition: background var(--transition-std), color var(--transition-std);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#statusMsg.status-ok {
+  background: var(--clr-success-bg);
+  color: var(--clr-success-text);
+}
+
+#statusMsg.status-error {
+  background: var(--clr-error-bg);
+  color: var(--clr-error-text);
+}
+
+#statusMsg.status-undo {
+  background: var(--clr-undo-bg);
+  color: var(--clr-undo-text);
+}
+
+.undo-btn {
+  background: none;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: bold;
+  transition: background var(--transition-fast);
+  line-height: 1.4;
+}
+
+.undo-btn:hover {
+  background: var(--clr-undo-text);
+  color: #ffffff;
+}
+
+/* ============================================================
+   Tiles grid
+   ============================================================ */
 #tiles {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  transition: gap 0.3s ease;
+  transition: gap var(--transition-grid);
 }
-#tiles.gap-small {
-  gap: 6px;
-}
-#tiles.gap-medium {
-  gap: 12px;
-}
-#tiles.gap-large {
-  gap: 18px;
-}
+
+#tiles.gap-small  { gap: 6px; }
+#tiles.gap-medium { gap: 12px; }
+#tiles.gap-large  { gap: 18px; }
+
 .tile {
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  background: var(--clr-tile-bg);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-tile);
   padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: all 0.2s ease;
+  transition: all var(--transition-std);
   position: relative;
   overflow: hidden;
 }
+
 .tile:hover {
-  box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+  box-shadow: var(--shadow-tile-hover);
   transform: translateY(-2px);
 }
+
+.tile:focus-within {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 1px;
+}
+
+.tile.editing {
+  outline: 2px solid var(--clr-tile-editing-outline);
+  outline-offset: 2px;
+  background: var(--clr-tile-editing);
+}
+
 .tile-content {
   display: flex;
   align-items: center;
   flex-grow: 1;
   padding-right: 24px;
+  overflow: hidden;
 }
+
 .favicon {
   width: 16px;
   height: 16px;
   margin-right: 10px;
   min-width: 16px;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
+  object-fit: contain;
+  display: block;
 }
+
 .tile a {
-  color: #1976d2;
+  color: var(--clr-text-link);
   text-decoration: none;
   font-weight: bold;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tile .remove {
-  background: none;
-  border: none;
-  color: #d32f2f;
-  font-size: 16px;
-  cursor: pointer;
-  padding: 4px;
-  opacity: 0.7;
-  transition: opacity 0.2s;
+
+.tile a:focus {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
-.tile .remove:hover {
-  opacity: 1;
-}
+
+/* Tile action buttons */
+.tile .remove,
 .tile .edit {
   background: none;
   border: none;
-  color: #1976d2;
-  font-size: 16px;
+  font-size: 15px;
   cursor: pointer;
   padding: 4px;
   opacity: 0.6;
-  transition: opacity 0.2s;
-  margin-right: 2px;
+  transition: opacity var(--transition-std);
+  flex-shrink: 0;
 }
-.tile .edit:hover {
-  opacity: 1;
+
+.tile .remove { color: var(--clr-danger); }
+.tile .edit   { color: var(--clr-primary); margin-right: 2px; }
+
+.tile .remove:hover,
+.tile .edit:hover { opacity: 1; }
+
+/* Grid size variants */
+#tiles.size-small  .tile { width: calc(25% - 6px);      min-width: 120px; }
+#tiles.size-medium .tile { width: calc(33.333% - 8px);  min-width: 150px; }
+#tiles.size-large  .tile { width: calc(50% - 9px);      min-width: 180px; }
+
+/* Empty state */
+.empty-state {
+  width: 100%;
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--clr-text-muted);
+  font-size: 15px;
+  font-style: italic;
 }
-#tiles.size-small .tile {
-  width: calc(25% - 6px);
-  min-width: 120px;
+
+/* ============================================================
+   Drag & Drop
+   ============================================================ */
+.tile[draggable="true"] { cursor: grab; }
+.tile[draggable="true"]:active { cursor: grabbing; }
+.tile.dragging { opacity: 0.4; }
+.tile.drag-over {
+  outline: 2px dashed var(--clr-primary);
+  outline-offset: 2px;
 }
-#tiles.size-medium .tile {
-  width: calc(33.333% - 8px);
-  min-width: 150px;
+
+/* ============================================================
+   Cancel edit button
+   ============================================================ */
+.cancel-btn {
+  padding: 6px 12px;
+  background: #757575;
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast);
 }
-#tiles.size-large .tile {
-  width: calc(50% - 9px);
-  min-width: 180px;
+
+.cancel-btn:hover { background: #424242; }
+
+/* ============================================================
+   Confirm Modal
+   ============================================================ */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--clr-overlay);
+  z-index: 1000;
+  animation: fadeIn 0.15s ease;
 }
-/* Для всплывающего окна */
+
+.confirm-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1001;
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  padding: 24px 28px;
+  min-width: 260px;
+  max-width: 420px;
+  animation: slideIn 0.15s ease;
+}
+
+.confirm-modal p {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-actions button {
+  padding: 7px 18px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  transition: background var(--transition-fast);
+}
+
+.btn-danger {
+  background: var(--clr-danger);
+  color: #ffffff;
+}
+
+.btn-danger:hover { background: #b71c1c; }
+
+.btn-secondary {
+  background: #757575;
+  color: #ffffff;
+}
+
+.btn-secondary:hover { background: #424242; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translate(-50%, -48%); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+/* ============================================================
+   Popup styles
+   ============================================================ */
+/* Popup page uses body width: 220px */
+body.popup-body {
+  width: 220px;
+  padding: 12px;
+}
+
+.popup-lang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--clr-text-muted);
+}
+
+.popup-lang select {
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--clr-border);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font-size: 13px;
+}
+
+/* Open dial button */
 #openDial {
   display: block;
   width: 100%;
   padding: 8px;
-  background: #1976d2;
-  color: white;
+  background: var(--clr-primary);
+  color: #ffffff;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 14px;
-}
-#openDial:hover {
-  background: #0d5aa7;
+  transition: background var(--transition-fast);
 }
 
-/* Кнопка отмены редактирования */
-.cancel-btn {
-  padding: 6px 12px;
-  background: #757575;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  margin-left: 4px;
-}
-.cancel-btn:hover {
-  background: #424242;
-}
+#openDial:hover { background: var(--clr-primary-dark); }
 
-/* Статусные сообщения */
-#statusMsg {
-  min-height: 28px;
+/* Keyboard hint */
+.hint {
+  font-size: 11px;
+  color: var(--clr-text-muted);
   margin-bottom: 8px;
-  font-size: 13px;
-  border-radius: 4px;
-  padding: 0 10px;
-  line-height: 28px;
-  transition: background 0.2s, color 0.2s;
-}
-#statusMsg.status-ok {
-  background: #e8f5e9;
-  color: #2e7d32;
-}
-#statusMsg.status-error {
-  background: #ffebee;
-  color: #c62828;
-}
-
-/* Drag & Drop */
-.tile[draggable="true"] {
-  cursor: grab;
-}
-.tile[draggable="true"]:active {
-  cursor: grabbing;
-}
-.tile.dragging {
-  opacity: 0.4;
-}
-.tile.drag-over {
-  outline: 2px dashed #1976d2;
-  outline-offset: 2px;
 }

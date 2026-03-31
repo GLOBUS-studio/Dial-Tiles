@@ -1,40 +1,97 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dial Tiles</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h2>Dial-плитки</h2>
+  <h2 data-i18n="heading">Dial Tiles</h2>
+  <p class="hint" data-i18n="hintCtrlK"></p>
   <div id="statusMsg" role="status" aria-live="polite"></div>
+
   <div class="controls">
     <form id="addTileForm">
-      <input type="text" id="tileName" placeholder="Имя" required>
-      <input type="url" id="tileUrl" placeholder="URL" required>
-      <button type="submit" id="submitBtn">Добавить</button>
-      <button type="button" id="cancelEdit" class="cancel-btn" hidden>Отмена</button>
+      <input type="text" id="tileName"
+             data-i18n-placeholder="placeholderName"
+             placeholder="Name" maxlength="100" required>
+      <input type="url"  id="tileUrl"
+             data-i18n-placeholder="placeholderUrl"
+             placeholder="https://example.com" maxlength="2048" required>
+      <input type="url"  id="tileIcon"
+             data-i18n-placeholder="placeholderIconUrl"
+             placeholder="Icon URL (optional)" maxlength="2048">
+      <button type="submit" id="submitBtn"  data-i18n="btnAdd">Add</button>
+      <button type="button" id="cancelEdit" data-i18n="btnCancel"
+              class="cancel-btn" hidden>Cancel</button>
     </form>
+
     <div class="grid-settings">
-      <label>Настройка сетки:</label>
+      <label data-i18n="labelGridSettings">Grid:</label>
       <select id="gridSize">
-        <option value="small">Маленькие плитки</option>
-        <option value="medium" selected>Средние плитки</option>
-        <option value="large">Большие плитки</option>
+        <option value="small"  data-i18n="tilesSmall">Small</option>
+        <option value="medium" data-i18n="tilesMedium" selected>Medium</option>
+        <option value="large"  data-i18n="tilesLarge">Large</option>
       </select>
       <select id="gridGap">
-        <option value="small">Малый отступ</option>
-        <option value="medium" selected>Средний отступ</option>
-        <option value="large">Большой отступ</option>
+        <option value="small"  data-i18n="gapSmall">Small gap</option>
+        <option value="medium" data-i18n="gapMedium" selected>Medium gap</option>
+        <option value="large"  data-i18n="gapLarge">Large gap</option>
       </select>
+
+      <label for="themeSelect" data-i18n="labelTheme">Theme:</label>
+      <select id="themeSelect">
+        <option value="auto"  data-i18n="themeAuto">Auto</option>
+        <option value="light" data-i18n="themeLight">Light</option>
+        <option value="dark"  data-i18n="themeDark">Dark</option>
+      </select>
+
+      <label for="langSelect" data-i18n="labelLanguage">Language:</label>
+      <select id="langSelect"></select>
+
+      <span id="tileCount" aria-live="polite"></span>
     </div>
+
     <div class="backup-controls">
-      <button id="exportTiles" class="backup-btn">Экспорт плиток</button>
-      <button id="importTiles" class="backup-btn">Импорт плиток</button>
-      <input type="file" id="importFile" accept=".json" style="display:none">
+      <button id="exportTiles" class="backup-btn" data-i18n="btnExport">Export</button>
+      <button id="importTiles" class="backup-btn" data-i18n="btnImport">Import</button>
+      <input  type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+
+    <div id="importOptions" class="import-options" hidden>
+      <label>
+        <input type="radio" name="importMode" value="replace" checked>
+        <span data-i18n="importModeReplace">Replace all</span>
+      </label>
+      <label>
+        <input type="radio" name="importMode" value="merge">
+        <span data-i18n="importModeMerge">Merge</span>
+      </label>
+      <button id="chooseFileBtn" class="backup-btn" data-i18n="btnChooseFile">Choose file</button>
     </div>
   </div>
+
+  <input type="search" id="searchTiles"
+         data-i18n-placeholder="placeholderSearch"
+         placeholder="Search tiles..." maxlength="100">
+
+  <div id="tabBar" class="group-tabs" role="tablist" aria-label="Groups"></div>
+
   <div id="tiles"></div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmOverlay" class="confirm-overlay" hidden></div>
+  <div id="confirmModal"   class="confirm-modal"
+       role="dialog" aria-modal="true" aria-labelledby="confirmText" hidden>
+    <p id="confirmText"></p>
+    <div class="confirm-actions">
+      <button id="confirmOk"     class="btn-danger"    data-i18n="btnConfirmOk">Delete</button>
+      <button id="confirmCancel" class="btn-secondary" data-i18n="btnCancel">Cancel</button>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
   <script src="dial.js"></script>
 </body>
 </html>

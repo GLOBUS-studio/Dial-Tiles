@@ -1,60 +1,200 @@
-﻿document.addEventListener('DOMContentLoaded', () => {
-  const form          = document.getElementById('addTileForm');
-  const tileNameInput = document.getElementById('tileName');
-  const tileUrlInput  = document.getElementById('tileUrl');
-  const submitBtn     = document.getElementById('submitBtn');
-  const cancelEditBtn = document.getElementById('cancelEdit');
-  const tilesDiv      = document.getElementById('tiles');
-  const gridSizeSelect   = document.getElementById('gridSize');
-  const gridGapSelect    = document.getElementById('gridGap');
-  const exportButton     = document.getElementById('exportTiles');
-  const importButton     = document.getElementById('importTiles');
-  const importFileInput  = document.getElementById('importFile');
-  const statusEl         = document.getElementById('statusMsg');
+'use strict';
 
-  let editIndex = -1; // -1 = СЂРµР¶РёРј РґРѕР±Р°РІР»РµРЅРёСЏ, >=0 = СЂРµР¶РёРј СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ
-  let statusTimer = null;
+document.addEventListener('DOMContentLoaded', async () => {
+  // ==================== DOM REFERENCES ====================
+  const form            = document.getElementById('addTileForm');
+  const tileNameInput   = document.getElementById('tileName');
+  const tileUrlInput    = document.getElementById('tileUrl');
+  const tileIconInput   = document.getElementById('tileIcon');
+  const submitBtn       = document.getElementById('submitBtn');
+  const cancelEditBtn   = document.getElementById('cancelEdit');
+  const tilesDiv        = document.getElementById('tiles');
+  const tabBar          = document.getElementById('tabBar');
+  const searchInput     = document.getElementById('searchTiles');
+  const gridSizeSelect  = document.getElementById('gridSize');
+  const gridGapSelect   = document.getElementById('gridGap');
+  const themeSelectEl   = document.getElementById('themeSelect');
+  const exportButton    = document.getElementById('exportTiles');
+  const importButton    = document.getElementById('importTiles');
+  const importFileInput = document.getElementById('importFile');
+  const chooseFileBtn   = document.getElementById('chooseFileBtn');
+  const statusEl        = document.getElementById('statusMsg');
+  const langSelectEl    = document.getElementById('langSelect');
+  const tileCountEl     = document.getElementById('tileCount');
+  const confirmModalEl   = document.getElementById('confirmModal');
+  const confirmOverlayEl = document.getElementById('confirmOverlay');
+  const confirmTextEl    = document.getElementById('confirmText');
+  const confirmOkEl      = document.getElementById('confirmOk');
+  const confirmCancelEl  = document.getElementById('confirmCancel');
 
-  // в”Ђв”Ђ РЈС‚РёР»РёС‚С‹ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+  // ==================== STATE ====================
+  let groupsMeta    = [];   // [{id, name}]
+  let tilesMap      = {};   // {groupId: [{name, url, icon?}]}
+  let activeGroupId = 'default';
+  let editIndex     = -1;
+  let cachedTiles   = [];
+  let dragSrcIdx    = null;
+  let pendingUndo   = null; // {timer, tile, idx, groupId}
+  let statusTimer   = null;
 
-  function showStatus(msg, isError = false) {
-    statusEl.textContent = msg;
-    statusEl.className = isError ? 'status-error' : 'status-ok';
-    clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => {
-      statusEl.textContent = '';
-      statusEl.className = '';
-    }, 3500);
-  }
+  const MAX_TILES      = 80;
+  const SCHEMA_VERSION = 2;
 
-  // РџСЂРёРЅРёРјР°РµРј С‚РѕР»СЊРєРѕ http: Рё https: вЂ” РѕС‚РєР»РѕРЅСЏРµРј javascript:, data:, blob: Рё РґСЂ.
+  // ==================== I18N INIT ====================
+  await initI18n();
+  applyI18n();
+
+  getSupportedLanguages().forEach(code => {
+    const opt = document.createElement('option');
+    opt.value = code;
+    opt.textContent = getLangName(code);
+    if (code === getCurrentLang()) opt.selected = true;
+    langSelectEl.appendChild(opt);
+  });
+
+  langSelectEl.addEventListener('change', () => {
+    setLanguage(langSelectEl.value);
+  });
+
+  window.addEventListener('langchange', () => {
+    applyI18n();
+    langSelectEl.value = getCurrentLang();
+    if (editIndex >= 0) submitBtn.textContent = t('btnSave');
+    renderTabBar();
+    renderTiles(cachedTiles);
+  });
+
+  // ==================== UTILS ====================
   function isValidHttpUrl(url) {
     try {
       const u = new URL(url);
       return u.protocol === 'http:' || u.protocol === 'https:';
-    } catch {
-      return false;
-    }
+    } catch { return false; }
   }
 
-  // Р’Р°Р»РёРґР°С†РёСЏ РѕРґРЅРѕР№ РїР»РёС‚РєРё РїРµСЂРµРґ СЃРѕС…СЂР°РЅРµРЅРёРµРј/РёРјРїРѕСЂС‚РѕРј
   function isValidTile(tile) {
     return (
-      tile !== null &&
-      typeof tile === 'object' &&
+      tile !== null && typeof tile === 'object' &&
       typeof tile.name === 'string' && tile.name.trim() !== '' &&
-      typeof tile.url === 'string' && isValidHttpUrl(tile.url)
+      typeof tile.url  === 'string' && isValidHttpUrl(tile.url)
     );
   }
 
-  // в”Ђв”Ђ РќР°СЃС‚СЂРѕР№РєРё СЃРµС‚РєРё в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+  function generateId() {
+    return '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+  }
 
+  // ==================== THEME ====================
+  function applyTheme(theme) {
+    const html = document.documentElement;
+    html.removeAttribute('data-theme');
+    if (theme === 'dark' || theme === 'light') {
+      html.setAttribute('data-theme', theme);
+    }
+    if (themeSelectEl) themeSelectEl.value = theme || 'auto';
+  }
+
+  themeSelectEl.addEventListener('change', () => {
+    const theme = themeSelectEl.value;
+    chrome.storage.sync.set({ theme }, () => {
+      if (!chrome.runtime.lastError) applyTheme(theme);
+    });
+  });
+
+  // ==================== STATUS & UNDO ====================
+  function clearStatus() {
+    statusEl.textContent = '';
+    statusEl.className   = '';
+    statusTimer = null;
+  }
+
+  function commitDelete() {
+    if (!pendingUndo) return;
+    const { groupId } = pendingUndo;
+    pendingUndo = null;
+    saveTilesForGroup(groupId, tilesMap[groupId] || []);
+  }
+
+  function showStatus(msg, isError = false, undoData = null) {
+    if (pendingUndo && !undoData) commitDelete();
+    clearTimeout(statusTimer);
+    statusEl.textContent = '';
+
+    if (undoData) {
+      pendingUndo = undoData;
+      statusEl.className = 'status-undo';
+      const span = document.createElement('span');
+      span.textContent = msg + ' ';
+      const undoBtn = document.createElement('button');
+      undoBtn.textContent = t('btnUndo');
+      undoBtn.className = 'undo-btn';
+      undoBtn.addEventListener('click', () => {
+        clearTimeout(pendingUndo.timer);
+        const undo = pendingUndo;
+        pendingUndo = null;
+        const tiles = tilesMap[undo.groupId] || [];
+        tiles.splice(undo.idx, 0, undo.tile);
+        tilesMap[undo.groupId] = tiles;
+        saveTilesForGroup(undo.groupId, tiles);
+        if (undo.groupId === activeGroupId) {
+          cachedTiles = tiles;
+          renderTiles(tiles);
+          updateTileCounter(tiles.length);
+        }
+        clearStatus();
+      });
+      statusEl.appendChild(span);
+      statusEl.appendChild(undoBtn);
+      pendingUndo.timer = setTimeout(() => {
+        commitDelete();
+        clearStatus();
+      }, 5000);
+    } else {
+      statusEl.textContent = msg;
+      statusEl.className   = isError ? 'status-error' : 'status-ok';
+      statusTimer = setTimeout(clearStatus, 3500);
+    }
+  }
+
+  // ==================== FAVICON ====================
+  const FAVICON_FALLBACK =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16' rx='2' fill='%23bdbdbd'/%3E%3C/svg%3E";
+
+  function getFaviconUrl(tile) {
+    if (tile.icon && isValidHttpUrl(tile.icon)) return tile.icon;
+    try {
+      const { hostname } = new URL(tile.url);
+      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=32`;
+    } catch { return FAVICON_FALLBACK; }
+  }
+
+  // ==================== CONFIRM MODAL ====================
+  function showConfirm(message, onConfirm) {
+    confirmTextEl.textContent = message;
+    confirmModalEl.hidden     = false;
+    confirmOverlayEl.hidden   = false;
+    confirmOkEl.focus();
+
+    function cleanup() {
+      confirmModalEl.hidden   = true;
+      confirmOverlayEl.hidden = true;
+      document.removeEventListener('keydown', onKey);
+    }
+    function onOk()  { cleanup(); onConfirm(); }
+    function onKey(e) { if (e.key === 'Escape') cleanup(); }
+
+    confirmOkEl.addEventListener('click',     onOk,    { once: true });
+    confirmCancelEl.addEventListener('click', cleanup, { once: true });
+    document.addEventListener('keydown', onKey);
+  }
+
+  // ==================== GRID SETTINGS ====================
   function applyGridSettings() {
-    chrome.storage.sync.get({ gridSize: 'medium', gridGap: 'medium' }, (settings) => {
+    chrome.storage.sync.get({ gridSize: 'medium', gridGap: 'medium' }, s => {
       if (chrome.runtime.lastError) return;
-      gridSizeSelect.value = settings.gridSize;
-      gridGapSelect.value  = settings.gridGap;
-      tilesDiv.className   = `size-${settings.gridSize} gap-${settings.gridGap}`;
+      gridSizeSelect.value = s.gridSize;
+      gridGapSelect.value  = s.gridGap;
+      tilesDiv.className   = `size-${s.gridSize} gap-${s.gridGap}`;
     });
   }
 
@@ -63,32 +203,214 @@
     const gridGap  = gridGapSelect.value;
     chrome.storage.sync.set({ gridSize, gridGap }, () => {
       if (chrome.runtime.lastError) {
-        showStatus('РћС€РёР±РєР° СЃРѕС…СЂР°РЅРµРЅРёСЏ РЅР°СЃС‚СЂРѕРµРє: ' + chrome.runtime.lastError.message, true);
+        showStatus(t('errSaveSettings', chrome.runtime.lastError.message), true);
       }
     });
     tilesDiv.className = `size-${gridSize} gap-${gridGap}`;
   }
 
-  // в”Ђв”Ђ Favicon в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+  // ==================== STORAGE (GROUPED) ====================
+  function getActiveTiles() {
+    return tilesMap[activeGroupId] ? [...tilesMap[activeGroupId]] : [];
+  }
 
-  function getFaviconUrl(url) {
-    try {
-      const { hostname } = new URL(url);
-      // РџРµСЂРµРґР°С‘Рј С‚РѕР»СЊРєРѕ hostname вЂ” РїРѕР»РЅС‹Р№ URL РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РЅРµ СѓС…РѕРґРёС‚ РЅР° СЃРµСЂРІРµСЂС‹ Google
-      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}`;
-    } catch {
-      return 'https://www.google.com/s2/favicons?domain=example.com';
+  function saveGroupsMeta(meta) {
+    chrome.storage.sync.set({ groups_meta: meta }, () => {
+      if (chrome.runtime.lastError) {
+        showStatus(t('errSave', chrome.runtime.lastError.message), true);
+      }
+    });
+  }
+
+  function saveTilesForGroup(groupId, tiles) {
+    const estimated = JSON.stringify(tiles).length;
+    if (estimated > chrome.storage.sync.QUOTA_BYTES_PER_ITEM * 0.9) {
+      showStatus(t('errQuota'), true);
+      return;
+    }
+    chrome.storage.sync.set({ [`group_${groupId}`]: tiles }, () => {
+      if (chrome.runtime.lastError) {
+        const msg = chrome.runtime.lastError.message || '';
+        showStatus(
+          msg.toLowerCase().includes('quota') ? t('errQuota') : t('errSave', msg),
+          true
+        );
+      }
+    });
+  }
+
+  // ==================== MIGRATION v1 -> v2 ====================
+  function migrateV1(oldTiles) {
+    const defaultGroup = { id: 'default', name: t('defaultGroupName') };
+    groupsMeta    = [defaultGroup];
+    tilesMap      = { default: oldTiles };
+    activeGroupId = 'default';
+    chrome.storage.sync.set({
+      groups_meta:   groupsMeta,
+      activeGroup:   'default',
+      group_default: oldTiles,
+    }, () => {
+      if (!chrome.runtime.lastError) chrome.storage.sync.remove('tiles');
+    });
+  }
+
+  // ==================== LOAD ALL DATA ====================
+  async function loadAllData() {
+    return new Promise(resolve => {
+      chrome.storage.sync.get(null, allData => {
+        if (chrome.runtime.lastError) {
+          showStatus(t('errLoad', chrome.runtime.lastError.message), true);
+          resolve();
+          return;
+        }
+
+        // Apply theme
+        applyTheme(allData.theme || 'auto');
+
+        // v1 migration
+        if (allData.tiles && !allData.groups_meta) {
+          migrateV1(Array.isArray(allData.tiles) ? allData.tiles : []);
+        } else {
+          groupsMeta = allData.groups_meta;
+          if (!Array.isArray(groupsMeta) || groupsMeta.length === 0) {
+            groupsMeta = [{ id: 'default', name: t('defaultGroupName') }];
+            saveGroupsMeta(groupsMeta);
+          }
+          activeGroupId = allData.activeGroup || groupsMeta[0].id;
+          if (!groupsMeta.find(g => g.id === activeGroupId)) {
+            activeGroupId = groupsMeta[0].id;
+          }
+          groupsMeta.forEach(g => {
+            const key = `group_${g.id}`;
+            tilesMap[g.id] = Array.isArray(allData[key]) ? allData[key] : [];
+          });
+        }
+
+        // Grid settings
+        const gs = allData.gridSize || 'medium';
+        const gg = allData.gridGap  || 'medium';
+        gridSizeSelect.value = gs;
+        gridGapSelect.value  = gg;
+        tilesDiv.className   = `size-${gs} gap-${gg}`;
+
+        resolve();
+      });
+    });
+  }
+
+  // ==================== TILE COUNTER ====================
+  function updateTileCounter(count) {
+    tileCountEl.textContent = t('labelTileCount', count, MAX_TILES);
+    submitBtn.disabled = (editIndex < 0) && (count >= MAX_TILES);
+    tileCountEl.classList.toggle('at-limit', count >= MAX_TILES);
+  }
+
+  // ==================== RENDER TABS ====================
+  function renderTabBar() {
+    tabBar.textContent = '';
+
+    groupsMeta.forEach(g => {
+      const row = document.createElement('div');
+      row.style.display = 'contents';
+
+      const btn = document.createElement('button');
+      btn.className   = 'group-tab' + (g.id === activeGroupId ? ' active' : '');
+      btn.textContent = g.name;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(g.id === activeGroupId));
+      btn.dataset.groupId = g.id;
+      btn.addEventListener('click', () => switchGroup(g.id));
+
+      // Right-click context menu for rename/delete
+      btn.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const action = window.prompt(
+          `${g.name}: r = rename, d = delete`
+        );
+        if (action === 'r') handleRenameGroup(g.id, g.name);
+        if (action === 'd') handleDeleteGroup(g.id, g.name);
+      });
+
+      tabBar.appendChild(btn);
+    });
+
+    // Add group button
+    const addBtn = document.createElement('button');
+    addBtn.className = 'group-tab group-tab-add';
+    addBtn.textContent = '+';
+    addBtn.setAttribute('aria-label', t('btnAddGroup'));
+    addBtn.setAttribute('data-i18n-title', 'btnAddGroup');
+    addBtn.title = t('btnAddGroup');
+    addBtn.addEventListener('click', handleAddGroup);
+    tabBar.appendChild(addBtn);
+  }
+
+  function switchGroup(id) {
+    if (!groupsMeta.find(g => g.id === id)) return;
+    if (pendingUndo) commitDelete();
+    editIndex     = -1;
+    activeGroupId = id;
+    chrome.storage.sync.set({ activeGroup: id });
+    renderTabBar();
+    const tiles = getActiveTiles();
+    cachedTiles = tiles;
+    renderTiles(tiles);
+    updateTileCounter(tiles.length);
+    resetForm();
+  }
+
+  function handleAddGroup() {
+    const name = window.prompt(t('btnAddGroup') + ':')?.trim();
+    if (!name) return;
+    const id = generateId();
+    groupsMeta.push({ id, name });
+    tilesMap[id] = [];
+    saveGroupsMeta(groupsMeta);
+    chrome.storage.sync.set({ [`group_${id}`]: [] });
+    renderTabBar();
+    switchGroup(id);
+    showStatus(t('msgGroupAdded', name));
+  }
+
+  function handleRenameGroup(id, currentName) {
+    const newName = window.prompt(t('btnRenameGroup') + ':', currentName)?.trim();
+    if (!newName || newName === currentName) return;
+    const g = groupsMeta.find(x => x.id === id);
+    if (g) {
+      g.name = newName;
+      saveGroupsMeta(groupsMeta);
+      renderTabBar();
     }
   }
 
-  // в”Ђв”Ђ Drag & Drop в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+  function handleDeleteGroup(id, name) {
+    if (groupsMeta.length <= 1) {
+      showStatus(t('errSave', 'Cannot delete the last group'), true);
+      return;
+    }
+    showConfirm(t('confirmDeleteGroup', name), () => {
+      chrome.storage.sync.remove(`group_${id}`);
+      groupsMeta = groupsMeta.filter(g => g.id !== id);
+      delete tilesMap[id];
+      saveGroupsMeta(groupsMeta);
+      if (activeGroupId === id) {
+        activeGroupId = groupsMeta[0].id;
+        chrome.storage.sync.set({ activeGroup: activeGroupId });
+      }
+      renderTabBar();
+      const tiles = getActiveTiles();
+      cachedTiles = tiles;
+      renderTiles(tiles);
+      updateTileCounter(tiles.length);
+      showStatus(t('msgGroupDeleted', name));
+    });
+  }
 
-  let dragSrcIdx = null;
-
-  function addDragListeners(tileEl, idx, tiles) {
+  // ==================== DRAG & DROP ====================
+  function addDragListeners(tileEl, idx) {
     tileEl.setAttribute('draggable', 'true');
 
-    tileEl.addEventListener('dragstart', (e) => {
+    tileEl.addEventListener('dragstart', e => {
       dragSrcIdx = idx;
       e.dataTransfer.effectAllowed = 'move';
       tileEl.classList.add('dragging');
@@ -96,251 +418,445 @@
 
     tileEl.addEventListener('dragend', () => {
       tileEl.classList.remove('dragging');
-      tilesDiv.querySelectorAll('.tile').forEach(t => t.classList.remove('drag-over'));
+      tilesDiv.querySelectorAll('.tile').forEach(el => el.classList.remove('drag-over'));
     });
 
-    tileEl.addEventListener('dragover', (e) => {
+    tileEl.addEventListener('dragover', e => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
-      tilesDiv.querySelectorAll('.tile').forEach(t => t.classList.remove('drag-over'));
+      tilesDiv.querySelectorAll('.tile').forEach(el => el.classList.remove('drag-over'));
       tileEl.classList.add('drag-over');
     });
 
-    tileEl.addEventListener('drop', (e) => {
+    tileEl.addEventListener('drop', e => {
       e.preventDefault();
       if (dragSrcIdx === null || dragSrcIdx === idx) return;
-      chrome.storage.sync.get({ tiles: [] }, (data) => {
-        if (chrome.runtime.lastError) return;
-        const moved = data.tiles.splice(dragSrcIdx, 1)[0];
-        data.tiles.splice(idx, 0, moved);
-        saveTiles(data.tiles);
-        renderTiles(data.tiles);
-      });
+      const tiles = [...(tilesMap[activeGroupId] || [])];
+      const moved = tiles.splice(dragSrcIdx, 1)[0];
+      tiles.splice(idx, 0, moved);
+      tilesMap[activeGroupId] = tiles;
+      cachedTiles = tiles;
+      saveTilesForGroup(activeGroupId, tiles);
+      renderTiles(tiles);
     });
   }
 
-  // в”Ђв”Ђ Р РµРЅРґРµСЂ РїР»РёС‚РѕРє в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-  // РСЃРїРѕР»СЊР·СѓРµРј createElement/textContent вЂ” РЅРёРєР°РєРѕРіРѕ innerHTML СЃ РґР°РЅРЅС‹РјРё РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ
+  // ==================== KEYBOARD NAV ====================
+  function addKeyboardListeners(tileEl, idx, tile) {
+    tileEl.setAttribute('tabindex', '0');
 
+    tileEl.addEventListener('keydown', e => {
+      const allTiles = Array.from(tilesDiv.querySelectorAll('.tile[tabindex]'));
+      const cur = allTiles.indexOf(tileEl);
+
+      switch (e.key) {
+        case 'Enter':
+        case ' ':
+          e.preventDefault();
+          window.open(tile.url, '_blank', 'noopener,noreferrer');
+          break;
+        case 'Delete':
+        case 'Backspace':
+          e.preventDefault();
+          handleRemoveTile(idx, tile);
+          break;
+        case 'e':
+        case 'E': {
+          const el = allTiles[cur];
+          if (el) handleEditTile(idx, tile, el);
+          break;
+        }
+        case 'ArrowRight':
+        case 'ArrowDown': {
+          e.preventDefault();
+          const nxt = allTiles[cur + 1];
+          if (nxt) nxt.focus();
+          break;
+        }
+        case 'ArrowLeft':
+        case 'ArrowUp': {
+          e.preventDefault();
+          const prv = allTiles[cur - 1];
+          if (prv) prv.focus();
+          break;
+        }
+      }
+    });
+  }
+
+  // ==================== RENDER TILES ====================
   function renderTiles(tiles) {
-    tilesDiv.textContent = ''; // РѕС‡РёС‰Р°РµРј Р±РµР· innerHTML
+    dragSrcIdx = null;
+    tilesDiv.textContent = '';
 
+    const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+    if (tiles.length === 0 && !q) {
+      const emptyEl = document.createElement('p');
+      emptyEl.className   = 'empty-state';
+      emptyEl.textContent = t('emptyState');
+      tilesDiv.appendChild(emptyEl);
+      updateTileCounter(0);
+      return;
+    }
+
+    let rendered = 0;
     tiles.forEach((tile, idx) => {
-      const tileEl = document.createElement('div');
-      tileEl.className = 'tile';
+      if (q && !tile.name.toLowerCase().includes(q) && !tile.url.toLowerCase().includes(q)) return;
+      rendered++;
 
-      // --- СЃРѕРґРµСЂР¶РёРјРѕРµ ---
-      const contentEl = document.createElement('div');
+      const tileEl     = document.createElement('div');
+      tileEl.className = 'tile';
+      if (idx === editIndex) tileEl.classList.add('editing');
+
+      const contentEl     = document.createElement('div');
       contentEl.className = 'tile-content';
 
-      const faviconEl = document.createElement('div');
+      const faviconEl = document.createElement('img');
       faviconEl.className = 'favicon';
-      // getFaviconUrl РІРѕР·РІСЂР°С‰Р°РµС‚ URL С‚РѕР»СЊРєРѕ СЃ hostname вЂ” Р±РµР·РѕРїР°СЃРЅРѕ РґР»СЏ background-image
-      faviconEl.style.backgroundImage = `url('${getFaviconUrl(tile.url)}')`;
+      faviconEl.src       = getFaviconUrl(tile);
+      faviconEl.alt       = '';
+      faviconEl.width     = 16;
+      faviconEl.height    = 16;
+      faviconEl.addEventListener('error', () => { faviconEl.src = FAVICON_FALLBACK; }, { once: true });
 
-      const linkEl = document.createElement('a');
-      linkEl.href      = tile.url;   // tile.url РїСЂРѕС€С‘Р» isValidHttpUrl РїСЂРё СЃРѕС…СЂР°РЅРµРЅРёРё
-      linkEl.target    = '_blank';
-      linkEl.rel       = 'noopener noreferrer';
-      linkEl.textContent = tile.name; // textContent вЂ” РЅРµ РёРЅС‚РµСЂРїСЂРµС‚РёСЂСѓРµС‚ HTML
+      const linkEl       = document.createElement('a');
+      linkEl.href        = tile.url;
+      linkEl.target      = '_blank';
+      linkEl.rel         = 'noopener noreferrer';
+      linkEl.textContent = tile.name;
 
       contentEl.appendChild(faviconEl);
       contentEl.appendChild(linkEl);
 
-      // --- РєРЅРѕРїРєР° СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ ---
-      const editBtn = document.createElement('button');
-      editBtn.className = 'edit';
-      editBtn.textContent = 'вњЋ';
-      editBtn.setAttribute('aria-label', 'Р РµРґР°РєС‚РёСЂРѕРІР°С‚СЊ ' + tile.name);
-      editBtn.addEventListener('click', (e) => {
+      const editBtn       = document.createElement('button');
+      editBtn.className   = 'edit';
+      editBtn.textContent = '\u270E';
+      editBtn.setAttribute('aria-label', t('ariaEditTile', tile.name));
+      editBtn.addEventListener('click', e => {
         e.stopPropagation();
-        editIndex = idx;
-        tileNameInput.value = tile.name;
-        tileUrlInput.value  = tile.url;
-        submitBtn.textContent = 'РЎРѕС…СЂР°РЅРёС‚СЊ';
-        cancelEditBtn.hidden  = false;
-        tileNameInput.focus();
-        form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        handleEditTile(idx, tile, tileEl);
       });
 
-      // --- РєРЅРѕРїРєР° СѓРґР°Р»РµРЅРёСЏ ---
-      const removeBtn = document.createElement('button');
-      removeBtn.className = 'remove';
-      removeBtn.textContent = 'вњ•';
-      removeBtn.setAttribute('aria-label', 'РЈРґР°Р»РёС‚СЊ ' + tile.name);
-      removeBtn.addEventListener('click', (e) => {
+      const removeBtn       = document.createElement('button');
+      removeBtn.className   = 'remove';
+      removeBtn.textContent = '\u2715';
+      removeBtn.setAttribute('aria-label', t('ariaRemoveTile', tile.name));
+      removeBtn.addEventListener('click', e => {
         e.stopPropagation();
-        if (confirm(`РЈРґР°Р»РёС‚СЊ "${tile.name}"?`)) {
-          removeTile(idx);
-        }
+        handleRemoveTile(idx, tile);
       });
 
       tileEl.appendChild(contentEl);
       tileEl.appendChild(editBtn);
       tileEl.appendChild(removeBtn);
 
-      addDragListeners(tileEl, idx, tiles);
+      addDragListeners(tileEl, idx);
+      addKeyboardListeners(tileEl, idx, tile);
       tilesDiv.appendChild(tileEl);
     });
+
+    if (rendered === 0 && q) {
+      const emptyEl = document.createElement('p');
+      emptyEl.className   = 'empty-state';
+      emptyEl.textContent = t('emptyState');
+      tilesDiv.appendChild(emptyEl);
+    }
+
+    updateTileCounter(tiles.length);
   }
 
-  // в”Ђв”Ђ CRUD в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+  function handleEditTile(idx, tile, tileEl) {
+    editIndex             = idx;
+    tileNameInput.value   = tile.name;
+    tileUrlInput.value    = tile.url;
+    tileIconInput.value   = tile.icon || '';
+    submitBtn.textContent = t('btnSave');
+    submitBtn.disabled    = false;
+    cancelEditBtn.hidden  = false;
+    tileNameInput.focus();
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    tilesDiv.querySelectorAll('.tile').forEach(el => el.classList.remove('editing'));
+    tileEl.classList.add('editing');
+  }
 
-  function loadTiles() {
-    chrome.storage.sync.get({ tiles: [] }, (data) => {
-      if (chrome.runtime.lastError) {
-        showStatus('РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё: ' + chrome.runtime.lastError.message, true);
+  function handleRemoveTile(idx, tile) {
+    showConfirm(t('confirmDelete', tile.name), () => {
+      const tiles = [...(tilesMap[activeGroupId] || [])];
+      tiles.splice(idx, 1);
+      tilesMap[activeGroupId] = tiles;
+      cachedTiles = tiles;
+      renderTiles(tiles);
+      updateTileCounter(tiles.length);
+      // Defer actual storage save — allow undo
+      showStatus(t('msgUndoDelete', tile.name), false, {
+        tile,
+        idx,
+        groupId: activeGroupId,
+      });
+    });
+  }
+
+  // ==================== FORM CRUD ====================
+  function resetForm() {
+    form.reset();
+    editIndex             = -1;
+    submitBtn.textContent = t('btnAdd');
+    cancelEditBtn.hidden  = true;
+    tilesDiv.querySelectorAll('.tile.editing').forEach(el => el.classList.remove('editing'));
+    const tiles = getActiveTiles();
+    submitBtn.disabled = tiles.length >= MAX_TILES;
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name    = tileNameInput.value.trim();
+    const rawUrl  = tileUrlInput.value.trim();
+    const rawIcon = tileIconInput.value.trim();
+    const formatted = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+    const iconUrl   = rawIcon && isValidHttpUrl(rawIcon) ? rawIcon : undefined;
+
+    if (!name) { showStatus(t('errEnterName'), true); return; }
+    if (!isValidHttpUrl(formatted)) { showStatus(t('errEnterUrl'), true); return; }
+
+    const tiles = [...(tilesMap[activeGroupId] || [])];
+
+    if (editIndex >= 0) {
+      tiles[editIndex] = iconUrl ? { name, url: formatted, icon: iconUrl } : { name, url: formatted };
+    } else {
+      if (tiles.length >= MAX_TILES) {
+        showStatus(t('errTileLimit', MAX_TILES), true);
         return;
       }
-      renderTiles(data.tiles);
-    });
-  }
+      tiles.push(iconUrl ? { name, url: formatted, icon: iconUrl } : { name, url: formatted });
+    }
 
-  function saveTiles(tiles) {
-    chrome.storage.sync.set({ tiles }, () => {
-      if (chrome.runtime.lastError) {
-        showStatus('РћС€РёР±РєР° СЃРѕС…СЂР°РЅРµРЅРёСЏ: ' + chrome.runtime.lastError.message, true);
+    tilesMap[activeGroupId] = tiles;
+    cachedTiles = tiles;
+    saveTilesForGroup(activeGroupId, tiles);
+    renderTiles(tiles);
+    resetForm();
+    showStatus(t('msgSaved'));
+  });
+
+  cancelEditBtn.addEventListener('click', resetForm);
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    // Escape — cancel edit
+    if (e.key === 'Escape' && editIndex >= 0) {
+      resetForm();
+      return;
+    }
+    // Ctrl+K — focus add form
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (document.activeElement !== tileNameInput) {
+        e.preventDefault();
+        tileNameInput.focus();
+        form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-    });
-  }
+    }
+  });
 
-  function removeTile(idx) {
-    chrome.storage.sync.get({ tiles: [] }, (data) => {
-      if (chrome.runtime.lastError) return;
-      data.tiles.splice(idx, 1);
-      saveTiles(data.tiles);
-      renderTiles(data.tiles);
-    });
-  }
+  // ==================== GRID & SETTINGS LISTENERS ====================
+  gridSizeSelect.addEventListener('change', saveGridSettings);
+  gridGapSelect.addEventListener('change',  saveGridSettings);
 
-  // в”Ђв”Ђ Р­РєСЃРїРѕСЂС‚ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-
+  // ==================== EXPORT ====================
   function exportTilesData() {
-    chrome.storage.sync.get({ tiles: [], gridSize: 'medium', gridGap: 'medium' }, (data) => {
-      if (chrome.runtime.lastError) {
-        showStatus('РћС€РёР±РєР° СЌРєСЃРїРѕСЂС‚Р°: ' + chrome.runtime.lastError.message, true);
-        return;
-      }
-      const exportData = {
-        tiles: data.tiles,
-        gridSize: data.gridSize,
-        gridGap: data.gridGap,
-        exportDate: new Date().toISOString()
-      };
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const exportGroups = groupsMeta.map(g => ({
+      id:    g.id,
+      name:  g.name,
+      tiles: tilesMap[g.id] || [],
+    }));
+    const exportData = {
+      schemaVersion: SCHEMA_VERSION,
+      groups:        exportGroups,
+      gridSize:      gridSizeSelect.value,
+      gridGap:       gridGapSelect.value,
+      exportDate:    new Date().toISOString(),
+    };
+    try {
+      const blob    = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
       const blobUrl = URL.createObjectURL(blob);
-      const isoDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD, РЅРµ Р·Р°РІРёСЃРёС‚ РѕС‚ Р»РѕРєР°Р»Рё
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `dial_tiles_backup_${isoDate}.json`;
+      const isoDate = new Date().toISOString().slice(0, 10);
+      const a       = document.createElement('a');
+      a.href        = blobUrl;
+      a.download    = `dial_tiles_backup_${isoDate}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
-      showStatus('Р­РєСЃРїРѕСЂС‚ РІС‹РїРѕР»РЅРµРЅ');
-    });
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      showStatus(t('msgExportDone'));
+    } catch (err) {
+      showStatus(t('errExport', err.message), true);
+    }
   }
 
-  // в”Ђв”Ђ РРјРїРѕСЂС‚ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-
+  // ==================== IMPORT ====================
   function importTilesData(file) {
+    const importMode = document.querySelector('input[name="importMode"]:checked')?.value || 'replace';
     const reader = new FileReader();
-    reader.onload = (e) => {
+
+    reader.onload = e => {
       try {
         const data = JSON.parse(e.target.result);
 
-        if (!data.tiles || !Array.isArray(data.tiles)) {
-          showStatus('РћС€РёР±РєР°: РЅРµРІРµСЂРЅС‹Р№ С„РѕСЂРјР°С‚ С„Р°Р№Р»Р°', true);
+        if (data.schemaVersion && data.schemaVersion > SCHEMA_VERSION) {
+          showStatus(t('schemaVersionWarning', data.schemaVersion), false);
+        }
+
+        // Normalize v1 and v2 formats
+        let importedGroups;
+        if (data.groups && Array.isArray(data.groups)) {
+          importedGroups = data.groups;
+        } else if (data.tiles && Array.isArray(data.tiles)) {
+          importedGroups = [{ id: 'default', name: t('defaultGroupName'), tiles: data.tiles }];
+        } else {
+          showStatus(t('errImportFormat'), true);
           return;
         }
 
-        // Р¤РёР»СЊС‚СЂСѓРµРј РєР°Р¶РґС‹Р№ С‚Р°Р№Р» вЂ” РѕС‚Р±СЂР°СЃС‹РІР°РµРј Р·Р°РїРёСЃРё СЃ РЅРµРєРѕСЂСЂРµРєС‚РЅС‹РјРё РґР°РЅРЅС‹РјРё
-        const validTiles = data.tiles.filter(isValidTile);
-        const skipped = data.tiles.length - validTiles.length;
+        if (importMode === 'replace') {
+          const keysToRemove = groupsMeta.map(g => `group_${g.id}`);
+          chrome.storage.sync.remove(keysToRemove);
+          groupsMeta = [];
+          tilesMap   = {};
+          let totalImported = 0;
+          let totalSkipped  = 0;
 
-        chrome.storage.sync.set({
-          tiles:    validTiles,
-          gridSize: data.gridSize || 'medium',
-          gridGap:  data.gridGap  || 'medium'
-        }, () => {
-          if (chrome.runtime.lastError) {
-            showStatus('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + chrome.runtime.lastError.message, true);
-            return;
+          importedGroups.forEach(g => {
+            const validTiles = (g.tiles || []).filter(isValidTile);
+            totalImported += validTiles.length;
+            totalSkipped  += (g.tiles || []).length - validTiles.length;
+            const id = g.id || generateId();
+            groupsMeta.push({ id, name: g.name || t('defaultGroupName') });
+            tilesMap[id] = validTiles;
+          });
+
+          if (groupsMeta.length === 0) {
+            groupsMeta = [{ id: 'default', name: t('defaultGroupName') }];
+            tilesMap   = { default: [] };
           }
-          applyGridSettings();
-          renderTiles(validTiles);
-          const msg = skipped
-            ? `РРјРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ ${validTiles.length} РїР»РёС‚РѕРє (РїСЂРѕРїСѓС‰РµРЅРѕ ${skipped} СЃ РѕС€РёР±РєР°РјРё)`
-            : `РРјРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ ${validTiles.length} РїР»РёС‚РѕРє`;
-          showStatus(msg);
-        });
+
+          activeGroupId = groupsMeta[0].id;
+          const toSave = {
+            groups_meta: groupsMeta,
+            activeGroup: activeGroupId,
+            gridSize:    data.gridSize || 'medium',
+            gridGap:     data.gridGap  || 'medium',
+          };
+          groupsMeta.forEach(g => { toSave[`group_${g.id}`] = tilesMap[g.id]; });
+
+          chrome.storage.sync.set(toSave, () => {
+            if (chrome.runtime.lastError) {
+              showStatus(t('errImport', chrome.runtime.lastError.message), true);
+              return;
+            }
+            applyGridSettings();
+            renderTabBar();
+            const tiles = getActiveTiles();
+            cachedTiles = tiles;
+            renderTiles(tiles);
+            updateTileCounter(tiles.length);
+            showStatus(
+              totalSkipped
+                ? t('msgImportedSkipped', totalImported, totalSkipped)
+                : t('msgImported', totalImported)
+            );
+          });
+        } else {
+          // Merge by URL deduplication
+          let newCount  = 0;
+          let skipCount = 0;
+
+          importedGroups.forEach(importedGroup => {
+            const targetId = groupsMeta.find(g => g.id === importedGroup.id)?.id
+              || groupsMeta.find(g => g.name === importedGroup.name)?.id
+              || activeGroupId;
+
+            const existing     = [...(tilesMap[targetId] || [])];
+            const existingUrls = new Set(existing.map(tile => tile.url));
+
+            (importedGroup.tiles || []).filter(isValidTile).forEach(tile => {
+              if (existingUrls.has(tile.url)) {
+                skipCount++;
+              } else {
+                existing.push(tile);
+                existingUrls.add(tile.url);
+                newCount++;
+              }
+            });
+            tilesMap[targetId] = existing;
+            saveTilesForGroup(targetId, existing);
+          });
+
+          const tiles = getActiveTiles();
+          cachedTiles = tiles;
+          renderTabBar();
+          renderTiles(tiles);
+          updateTileCounter(tiles.length);
+          showStatus(t('msgMerged', newCount, skipCount));
+        }
       } catch (err) {
-        showStatus('РћС€РёР±РєР° РїСЂРё С‡С‚РµРЅРёРё С„Р°Р№Р»Р°: ' + err.message, true);
+        showStatus(t('errImportFile', err.message), true);
       }
     };
     reader.readAsText(file);
   }
 
-  // в”Ђв”Ђ Р¤РѕСЂРјР° РґРѕР±Р°РІР»РµРЅРёСЏ/СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-
-  function resetForm() {
-    form.reset();
-    editIndex = -1;
-    submitBtn.textContent = 'Р”РѕР±Р°РІРёС‚СЊ';
-    cancelEditBtn.hidden  = true;
-  }
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = tileNameInput.value.trim();
-    const rawUrl = tileUrlInput.value.trim();
-    const formattedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
-
-    if (!name) {
-      showStatus('Р’РІРµРґРёС‚Рµ РёРјСЏ РїР»РёС‚РєРё', true);
-      return;
-    }
-    if (!isValidHttpUrl(formattedUrl)) {
-      showStatus('Р’РІРµРґРёС‚Рµ РєРѕСЂСЂРµРєС‚РЅС‹Р№ URL (http/https)', true);
-      return;
-    }
-
-    chrome.storage.sync.get({ tiles: [] }, (data) => {
-      if (chrome.runtime.lastError) return;
-      if (editIndex >= 0) {
-        data.tiles[editIndex] = { name, url: formattedUrl };
-      } else {
-        data.tiles.push({ name, url: formattedUrl });
-      }
-      saveTiles(data.tiles);
-      renderTiles(data.tiles);
-      resetForm();
-    });
+  // ==================== SEARCH ====================
+  searchInput.addEventListener('input', () => {
+    renderTiles(cachedTiles);
   });
 
-  cancelEditBtn.addEventListener('click', resetForm);
-
-  // РћС‚РјРµРЅР° СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ РїРѕ Escape
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && editIndex >= 0) resetForm();
-  });
-
-  // в”Ђв”Ђ РќР°СЃС‚СЂРѕР№РєРё Рё СЂРµР·РµСЂРІРЅС‹Рµ РєРѕРїРёРё в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-
-  gridSizeSelect.addEventListener('change', saveGridSettings);
-  gridGapSelect.addEventListener('change', saveGridSettings);
-
+  // ==================== IMPORT/EXPORT BUTTONS ====================
   exportButton.addEventListener('click', exportTilesData);
-  importButton.addEventListener('click', () => importFileInput.click());
-  importFileInput.addEventListener('change', (e) => {
+
+  importButton.addEventListener('click', () => {
+    const opts = document.getElementById('importOptions');
+    opts.hidden = !opts.hidden;
+  });
+
+  chooseFileBtn.addEventListener('click', () => importFileInput.click());
+
+  importFileInput.addEventListener('change', e => {
     if (e.target.files.length > 0) {
       importTilesData(e.target.files[0]);
-      e.target.value = ''; // СЃР±СЂР°СЃС‹РІР°РµРј, С‡С‚РѕР±С‹ РјРѕР¶РЅРѕ Р±С‹Р»Рѕ РїРѕРІС‚РѕСЂРЅРѕ РёРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ С‚РѕС‚ Р¶Рµ С„Р°Р№Р»
+      e.target.value = '';
+      const opts = document.getElementById('importOptions');
+      if (opts) opts.hidden = true;
     }
   });
 
-  // в”Ђв”Ђ РРЅРёС†РёР°Р»РёР·Р°С†РёСЏ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+  // ==================== STORAGE SYNC ACROSS TABS ====================
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync') return;
+    if (changes.lang)  applyLanguageChange(changes.lang.newValue);
+    if (changes.theme) applyTheme(changes.theme.newValue);
 
-  applyGridSettings();
-  loadTiles();
+    const activeKey = `group_${activeGroupId}`;
+    if (changes[activeKey]) {
+      const newTiles = changes[activeKey].newValue || [];
+      tilesMap[activeGroupId] = newTiles;
+      cachedTiles = newTiles;
+      renderTiles(newTiles);
+      updateTileCounter(newTiles.length);
+    }
+    if (changes.groups_meta) {
+      groupsMeta = changes.groups_meta.newValue || [];
+      renderTabBar();
+    }
+    if (changes.gridSize || changes.gridGap) {
+      applyGridSettings();
+    }
+  });
+
+  // ==================== INIT ====================
+  await loadAllData();
+  renderTabBar();
+  const initialTiles = getActiveTiles();
+  cachedTiles = initialTiles;
+  renderTiles(initialTiles);
+
 });

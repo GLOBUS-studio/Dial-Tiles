@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Dial Tiles",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Visuelle Lesezeichen-Kacheln auf dem neuen Tab",
+    "description": "Extension description"
+  }
+}

@@ -1,13 +1,26 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <title>Dial Tiles</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h3>Dial Tiles</h3>
-  <button id="openDial">Открыть плитки</button>
+  <h1 data-i18n="heading">Dial Tiles</h1>
+  <button id="openDial" data-i18n="btnOpenDial">Open tiles</button>
+  <div class="popup-lang">
+    <label for="popupLangSelect" data-i18n="labelLanguage">Language:</label>
+    <select id="popupLangSelect"></select>
+  </div>
+  <div class="popup-lang">
+    <label for="popupThemeSelect" data-i18n="labelTheme">Theme:</label>
+    <select id="popupThemeSelect">
+      <option value="auto"  data-i18n="themeAuto">Auto</option>
+      <option value="light" data-i18n="themeLight">Light</option>
+      <option value="dark"  data-i18n="themeDark">Dark</option>
+    </select>
+  </div>
+  <script src="i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

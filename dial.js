@@ -110,6 +110,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ==================== STATUS & UNDO ====================
   function clearStatus() {
+    clearTimeout(statusTimer);
     statusEl.textContent = '';
     statusEl.className   = '';
     statusTimer = null;
@@ -186,12 +187,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       confirmModalEl.hidden   = true;
       confirmOverlayEl.hidden = true;
       document.removeEventListener('keydown', onKey);
+      confirmOverlayEl.removeEventListener('click', cleanup);
     }
     function onOk()  { cleanup(); onConfirm(); }
     function onKey(e) { if (e.key === 'Escape') cleanup(); }
 
     confirmOkEl.addEventListener('click',     onOk,    { once: true });
     confirmCancelEl.addEventListener('click', cleanup, { once: true });
+    confirmOverlayEl.addEventListener('click', cleanup);
     document.addEventListener('keydown', onKey);
   }
 
@@ -210,6 +213,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.removeEventListener('keydown', onKey);
       inputModalOk.removeEventListener('click', onOk);
       inputModalCancel.removeEventListener('click', cleanup);
+      confirmOverlayEl.removeEventListener('click', cleanup);
     }
     function onOk() {
       const val = inputModalField.value.trim();
@@ -222,8 +226,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (e.key === 'Escape') cleanup();
     }
 
-    inputModalOk.addEventListener('click',     onOk,    { once: true });
+    inputModalOk.addEventListener('click',     onOk);
     inputModalCancel.addEventListener('click', cleanup, { once: true });
+    confirmOverlayEl.addEventListener('click', cleanup);
     document.addEventListener('keydown', onKey);
   }
 
@@ -338,10 +343,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ==================== TILE COUNTER ====================
-  function updateTileCounter(count) {
+  // count    — displayed number (may be filtered by search)
+  // total    — real tile count used for Add button / at-limit indicator
+  function updateTileCounter(count, total = count) {
     tileCountEl.textContent = t('labelTileCount', count, MAX_TILES);
-    submitBtn.disabled = (editIndex < 0) && (count >= MAX_TILES);
-    tileCountEl.classList.toggle('at-limit', count >= MAX_TILES);
+    submitBtn.disabled = (editIndex < 0) && (total >= MAX_TILES);
+    tileCountEl.classList.toggle('at-limit', total >= MAX_TILES);
   }
 
   // ==================== RENDER TABS ====================
@@ -402,6 +409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (pendingUndo) commitDelete();
     editIndex     = -1;
     activeGroupId = id;
+    searchInput.value = '';
     chrome.storage.sync.set({ activeGroup: id });
     renderTabBar();
     const tiles = getActiveTiles();
@@ -616,7 +624,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       tilesDiv.appendChild(emptyEl);
     }
 
-    updateTileCounter(q ? rendered : tiles.length);
+    updateTileCounter(q ? rendered : tiles.length, tiles.length);
   }
 
   function handleEditTile(idx, tile, tileEl) {
@@ -751,6 +759,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const importMode = document.querySelector('input[name="importMode"]:checked')?.value || 'replace';
     const reader = new FileReader();
 
+    reader.onerror = () => {
+      showStatus(t('errImportFile', reader.error?.message || 'unknown'), true);
+    };
+
     reader.onload = e => {
       try {
         const data = JSON.parse(e.target.result);
@@ -779,12 +791,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           let totalSkipped  = 0;
 
           importedGroups.forEach(g => {
-            const validTiles = (g.tiles || []).filter(isValidTile);
-            totalImported += validTiles.length;
-            totalSkipped  += (g.tiles || []).length - validTiles.length;
+            const valid = (g.tiles || []).filter(isValidTile);
+            const capped = valid.slice(0, MAX_TILES);
+            totalImported += capped.length;
+            totalSkipped  += (g.tiles || []).length - capped.length;
             const id = g.id || generateId();
             groupsMeta.push({ id, name: g.name || t('defaultGroupName') });
-            tilesMap[id] = validTiles;
+            tilesMap[id] = capped;
           });
 
           if (groupsMeta.length === 0) {
@@ -834,6 +847,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             (importedGroup.tiles || []).filter(isValidTile).forEach(tile => {
               if (existingUrls.has(tile.url)) {
                 skipCount++;
+              } else if (existing.length >= MAX_TILES) {
+                skipCount++;
               } else {
                 existing.push(tile);
                 existingUrls.add(tile.url);
@@ -875,7 +890,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   importFileInput.addEventListener('change', e => {
     if (e.target.files.length > 0) {
-      importTilesData(e.target.files[0]);
+      const file = e.target.files[0];
+      if (file.size > 512 * 1024) {
+        showStatus(t('errImportFormat'), true);
+        e.target.value = '';
+        return;
+      }
+      importTilesData(file);
       e.target.value = '';
       const opts = document.getElementById('importOptions');
       if (opts) opts.hidden = true;

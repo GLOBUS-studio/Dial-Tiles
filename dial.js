@@ -26,6 +26,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const confirmTextEl    = document.getElementById('confirmText');
   const confirmOkEl      = document.getElementById('confirmOk');
   const confirmCancelEl  = document.getElementById('confirmCancel');
+  const inputModalEl     = document.getElementById('inputModal');
+  const inputModalTitle  = document.getElementById('inputModalTitle');
+  const inputModalField  = document.getElementById('inputModalField');
+  const inputModalOk     = document.getElementById('inputModalOk');
+  const inputModalCancel = document.getElementById('inputModalCancel');
 
   // ==================== STATE ====================
   let groupsMeta    = [];   // [{id, name}]
@@ -81,7 +86,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function generateId() {
-    return '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+    const arr = new Uint32Array(2);
+    crypto.getRandomValues(arr);
+    return '_' + arr[0].toString(36) + arr[1].toString(36) + Date.now().toString(36);
   }
 
   // ==================== THEME ====================
@@ -185,6 +192,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     confirmOkEl.addEventListener('click',     onOk,    { once: true });
     confirmCancelEl.addEventListener('click', cleanup, { once: true });
+    document.addEventListener('keydown', onKey);
+  }
+
+  // ==================== INPUT MODAL (rename / add group) ====================
+  function showInputModal(title, defaultValue, onConfirm) {
+    inputModalTitle.textContent = title;
+    inputModalField.value       = defaultValue;
+    inputModalEl.hidden         = false;
+    confirmOverlayEl.hidden     = false;
+    inputModalField.focus();
+    inputModalField.select();
+
+    function cleanup() {
+      inputModalEl.hidden     = true;
+      confirmOverlayEl.hidden = true;
+      document.removeEventListener('keydown', onKey);
+      inputModalOk.removeEventListener('click', onOk);
+      inputModalCancel.removeEventListener('click', cleanup);
+    }
+    function onOk() {
+      const val = inputModalField.value.trim();
+      if (!val) { inputModalField.focus(); return; }
+      cleanup();
+      onConfirm(val);
+    }
+    function onKey(e) {
+      if (e.key === 'Enter')  { e.preventDefault(); onOk(); }
+      if (e.key === 'Escape') cleanup();
+    }
+
+    inputModalOk.addEventListener('click',     onOk,    { once: true });
+    inputModalCancel.addEventListener('click', cleanup, { once: true });
     document.addEventListener('keydown', onKey);
   }
 
@@ -310,8 +349,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     tabBar.textContent = '';
 
     groupsMeta.forEach(g => {
-      const row = document.createElement('div');
-      row.style.display = 'contents';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'group-tab-wrapper';
 
       const btn = document.createElement('button');
       btn.className   = 'group-tab' + (g.id === activeGroupId ? ' active' : '');
@@ -321,17 +360,31 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.dataset.groupId = g.id;
       btn.addEventListener('click', () => switchGroup(g.id));
 
-      // Right-click context menu for rename/delete
-      btn.addEventListener('contextmenu', e => {
-        e.preventDefault();
-        const action = window.prompt(
-          `${g.name}: r = rename, d = delete`
-        );
-        if (action === 'r') handleRenameGroup(g.id, g.name);
-        if (action === 'd') handleDeleteGroup(g.id, g.name);
+      const renameBtn = document.createElement('button');
+      renameBtn.className = 'tab-action-btn tab-action-rename';
+      renameBtn.textContent = '\u270E';
+      renameBtn.title = t('btnRenameGroup');
+      renameBtn.setAttribute('aria-label', t('btnRenameGroup'));
+      renameBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        handleRenameGroup(g.id, g.name);
       });
 
-      tabBar.appendChild(btn);
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'tab-action-btn tab-action-delete';
+      deleteBtn.textContent = '\u2715';
+      deleteBtn.title = t('btnDeleteGroup');
+      deleteBtn.setAttribute('aria-label', t('btnDeleteGroup'));
+      deleteBtn.hidden = groupsMeta.length <= 1;
+      deleteBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        handleDeleteGroup(g.id, g.name);
+      });
+
+      wrapper.appendChild(btn);
+      wrapper.appendChild(renameBtn);
+      wrapper.appendChild(deleteBtn);
+      tabBar.appendChild(wrapper);
     });
 
     // Add group button
@@ -339,7 +392,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     addBtn.className = 'group-tab group-tab-add';
     addBtn.textContent = '+';
     addBtn.setAttribute('aria-label', t('btnAddGroup'));
-    addBtn.setAttribute('data-i18n-title', 'btnAddGroup');
     addBtn.title = t('btnAddGroup');
     addBtn.addEventListener('click', handleAddGroup);
     tabBar.appendChild(addBtn);
@@ -360,32 +412,33 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function handleAddGroup() {
-    const name = window.prompt(t('btnAddGroup') + ':')?.trim();
-    if (!name) return;
-    const id = generateId();
-    groupsMeta.push({ id, name });
-    tilesMap[id] = [];
-    saveGroupsMeta(groupsMeta);
-    chrome.storage.sync.set({ [`group_${id}`]: [] });
-    renderTabBar();
-    switchGroup(id);
-    showStatus(t('msgGroupAdded', name));
+    showInputModal(t('btnAddGroup'), '', name => {
+      const id = generateId();
+      groupsMeta.push({ id, name });
+      tilesMap[id] = [];
+      saveGroupsMeta(groupsMeta);
+      chrome.storage.sync.set({ [`group_${id}`]: [] });
+      renderTabBar();
+      switchGroup(id);
+      showStatus(t('msgGroupAdded', name));
+    });
   }
 
   function handleRenameGroup(id, currentName) {
-    const newName = window.prompt(t('btnRenameGroup') + ':', currentName)?.trim();
-    if (!newName || newName === currentName) return;
-    const g = groupsMeta.find(x => x.id === id);
-    if (g) {
-      g.name = newName;
-      saveGroupsMeta(groupsMeta);
-      renderTabBar();
-    }
+    showInputModal(t('btnRenameGroup'), currentName, newName => {
+      if (newName === currentName) return;
+      const g = groupsMeta.find(x => x.id === id);
+      if (g) {
+        g.name = newName;
+        saveGroupsMeta(groupsMeta);
+        renderTabBar();
+      }
+    });
   }
 
   function handleDeleteGroup(id, name) {
     if (groupsMeta.length <= 1) {
-      showStatus(t('errSave', 'Cannot delete the last group'), true);
+      showStatus(t('errCannotDeleteLastGroup'), true);
       return;
     }
     showConfirm(t('confirmDeleteGroup', name), () => {
@@ -563,7 +616,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       tilesDiv.appendChild(emptyEl);
     }
 
-    updateTileCounter(tiles.length);
+    updateTileCounter(q ? rendered : tiles.length);
   }
 
   function handleEditTile(idx, tile, tileEl) {

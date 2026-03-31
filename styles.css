@@ -603,6 +603,86 @@ h1, h2 {
 
 .btn-secondary:hover { background: #424242; }
 
+.btn-primary {
+  background: var(--clr-primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover { background: var(--clr-primary-dark); }
+
+/* Input modal field */
+.input-modal-field {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-sm);
+  background: var(--clr-surface);
+  color: var(--clr-text);
+  font-size: 14px;
+  margin-bottom: 16px;
+  box-sizing: border-box;
+}
+
+.input-modal-field:focus {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 1px;
+  border-color: var(--clr-primary);
+}
+
+/* Group tab wrapper — gives rename/delete buttons a hover trigger */
+.group-tab-wrapper {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--clr-tab-border);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  overflow: hidden;
+  transition: border-color var(--transition-fast);
+}
+
+.group-tab-wrapper .group-tab {
+  border: none;
+  border-radius: 0;
+  flex: 1;
+}
+
+.group-tab-wrapper:hover,
+.group-tab-wrapper:focus-within {
+  border-color: var(--clr-primary);
+}
+
+.group-tab-wrapper:has(.group-tab.active) {
+  border-color: var(--clr-primary);
+}
+
+/* Rename / delete mini-buttons inside tab wrapper */
+.tab-action-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--clr-primary);
+  color: #ffffff;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 0 7px;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity var(--transition-fast), background var(--transition-fast);
+  line-height: 1;
+}
+
+.group-tab-wrapper:hover .tab-action-btn,
+.group-tab-wrapper:focus-within .tab-action-btn {
+  display: flex;
+}
+
+.tab-action-btn:hover { opacity: 1; }
+
+.tab-action-delete:hover {
+  background: var(--clr-danger);
+  opacity: 1;
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }

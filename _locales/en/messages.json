@@ -1,8 +1,10 @@
 {
   "appName": {
-    "message": "Dial Tiles"
+    "message": "Dial Tiles",
+    "description": "Extension name"
   },
   "appDescription": {
-    "message": "Visual speed dial tiles synced to your Google account."
+    "message": "Visual speed dial tiles synced to your Google account.",
+    "description": "Extension description"
   }
 }

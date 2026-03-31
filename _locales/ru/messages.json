@@ -1,8 +1,10 @@
 {
   "appName": {
-    "message": "Dial Tiles"
+    "message": "Dial Tiles",
+    "description": "Extension name"
   },
   "appDescription": {
-    "message": "Визуальные закладки-плитки с синхронизацией через Google-аккаунт."
+    "message": "Визуальные закладки-плитки с синхронизацией через Google-аккаунт.",
+    "description": "Extension description"
   }
 }

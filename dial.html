@@ -91,6 +91,17 @@
     </div>
   </div>
 
+  <!-- Input Modal (rename / add group) -->
+  <div id="inputModal" class="confirm-modal"
+       role="dialog" aria-modal="true" aria-labelledby="inputModalTitle" hidden>
+    <p id="inputModalTitle"></p>
+    <input type="text" id="inputModalField" class="input-modal-field" maxlength="50">
+    <div class="confirm-actions">
+      <button id="inputModalOk"     class="btn-primary"   data-i18n="btnSave">Save</button>
+      <button id="inputModalCancel" class="btn-secondary" data-i18n="btnCancel">Cancel</button>
+    </div>
+  </div>
+
   <script src="i18n.js"></script>
   <script src="dial.js"></script>
 </body>

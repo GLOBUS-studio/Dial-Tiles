@@ -221,6 +221,10 @@ h1, h2 {
   color: var(--clr-text);
 }
 
+#importFile {
+  display: none;
+}
+
 /* Backup / import-export controls */
 .backup-controls {
   display: flex;

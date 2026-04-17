@@ -278,6 +278,7 @@ function applyLanguageChange(lang) {
 function setLanguage(lang, callback) {
   if (!TRANSLATIONS[lang]) return;
   chrome.storage.sync.set({ lang }, () => {
+    if (chrome.runtime.lastError) return;
     _currentLang = lang;
     applyI18n();
     window.dispatchEvent(new CustomEvent('langchange', { detail: { lang } }));

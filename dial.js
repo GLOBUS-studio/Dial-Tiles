@@ -186,14 +186,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     function cleanup() {
       confirmModalEl.hidden   = true;
       confirmOverlayEl.hidden = true;
+      confirmOkEl.removeEventListener('click', onOk);
+      confirmCancelEl.removeEventListener('click', cleanup);
       document.removeEventListener('keydown', onKey);
       confirmOverlayEl.removeEventListener('click', cleanup);
     }
     function onOk()  { cleanup(); onConfirm(); }
     function onKey(e) { if (e.key === 'Escape') cleanup(); }
 
-    confirmOkEl.addEventListener('click',     onOk,    { once: true });
-    confirmCancelEl.addEventListener('click', cleanup, { once: true });
+    confirmOkEl.addEventListener('click',     onOk);
+    confirmCancelEl.addEventListener('click', cleanup);
     confirmOverlayEl.addEventListener('click', cleanup);
     document.addEventListener('keydown', onKey);
   }
@@ -236,15 +238,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   function applyGridSettings() {
     chrome.storage.sync.get({ gridSize: 'medium', gridGap: 'medium' }, s => {
       if (chrome.runtime.lastError) return;
-      gridSizeSelect.value = s.gridSize;
-      gridGapSelect.value  = s.gridGap;
-      tilesDiv.className   = `size-${s.gridSize} gap-${s.gridGap}`;
+      const validSizes = ['small', 'medium', 'large'];
+      const sz = validSizes.includes(s.gridSize) ? s.gridSize : 'medium';
+      const gp = validSizes.includes(s.gridGap)  ? s.gridGap  : 'medium';
+      gridSizeSelect.value = sz;
+      gridGapSelect.value  = gp;
+      tilesDiv.className   = `size-${sz} gap-${gp}`;
     });
   }
 
   function saveGridSettings() {
-    const gridSize = gridSizeSelect.value;
-    const gridGap  = gridGapSelect.value;
+    const validSizes = ['small', 'medium', 'large'];
+    const gridSize = validSizes.includes(gridSizeSelect.value) ? gridSizeSelect.value : 'medium';
+    const gridGap  = validSizes.includes(gridGapSelect.value)  ? gridGapSelect.value  : 'medium';
     chrome.storage.sync.set({ gridSize, gridGap }, () => {
       if (chrome.runtime.lastError) {
         showStatus(t('errSaveSettings', chrome.runtime.lastError.message), true);

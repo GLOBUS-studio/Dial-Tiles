@@ -1048,6 +1048,71 @@ kbd {
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
+/* Small tiles are narrow: drop the action reserve, shrink the chrome and let
+   the text use the full width. Actions replace the favicon on hover instead
+   of covering the name / host. */
+.tiles.size-small .tile {
+  min-height: 0;
+  padding: 10px;
+  border-radius: 16px;
+}
+
+.tiles.size-small .tile-link {
+  gap: 9px;
+  padding-right: 0;
+}
+
+.tiles.size-small .tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.tiles.size-small .favicon {
+  width: 18px;
+  height: 18px;
+}
+
+.tiles.size-small .tile-meta {
+  flex: 1 1 auto;
+}
+
+.tiles.size-small .tile-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tiles.size-small .tile-host {
+  margin-top: 1px;
+  font-size: 8.5px;
+}
+
+.tiles.size-small .tile-actions {
+  left: 13px;
+  right: auto;
+  flex-direction: column;
+  gap: 0;
+  padding: 2px;
+  border-radius: 8px;
+}
+
+.tiles.size-small .tile-actions button {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.tiles.size-small .tile-actions button svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* Empty states */
 .empty-state {
   grid-column: 1 / -1;

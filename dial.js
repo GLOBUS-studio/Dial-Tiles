@@ -884,10 +884,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const nameEl = document.createElement('span');
       nameEl.className = 'tile-name';
       nameEl.textContent = tile.name;
+      nameEl.title = tile.name;
 
+      const host = getHost(tile.url);
       const hostEl = document.createElement('span');
       hostEl.className = 'tile-host';
-      hostEl.textContent = getHost(tile.url);
+      hostEl.textContent = host;
+      hostEl.title = host;
 
       metaEl.appendChild(nameEl);
       metaEl.appendChild(hostEl);

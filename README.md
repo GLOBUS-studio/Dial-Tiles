@@ -36,10 +36,11 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 
 1. Open `chrome://extensions/`
 2. Enable **Developer mode** (top-right toggle)
-3. Click **Load unpacked** → select this folder (`Chrome-Dial/`)
+3. Click **Load unpacked** → select the `extension/` folder
 4. Open a new tab — Dial Tiles appears instead of the default page
 
 > After editing source files, click the ↺ **Update** button on `chrome://extensions/` and reload any open Dial tabs.
+> To publish, zip the contents of `extension/` — that is the complete unpacked add-on.
 
 ---
 
@@ -61,7 +62,7 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 
 ## Development
 
-There is no build step: Chrome loads the source files directly.
+There is no build step: Chrome loads the files from `extension/` directly.
 
 ```powershell
 # Unit / UI tests (Playwright)
@@ -79,7 +80,7 @@ The test harness lives in `tests/` and is not loaded by the extension. CI runs
 the same suite on every push to `main` and on pull requests (see
 `.github/workflows/ci.yml`).
 
-To preview manually, `tests/serve.mjs` serves the repository root and
+To preview manually, `tests/serve.mjs` serves the `extension/` folder and
 `tests/mock-chrome.js` provides an in-memory `chrome.storage.sync` mock. It can
 also simulate a failed or partial write: set `window.__DIAL_FAIL_NEXT_SET__` or
 `window.__DIAL_FAIL_NEXT_SET_AFTER_WRITE__`.
@@ -87,15 +88,16 @@ also simulate a failed or partial write: set `window.__DIAL_FAIL_NEXT_SET__` or
 ### Project structure
 
 ```
-manifest.json          Manifest V3 entry point
-dial.html / dial.js    New tab page
-popup.html / popup.js  Toolbar popup
-styles.css             Design tokens and all UI styles
-i18n.js                Translation engine (auto-detect, plurals, DOM binding)
-locales/               UI translations, one readable file per language
-_locales/              Extension name / description per Chrome locale
-icons/                 Generated 16 / 32 / 48 / 128 px icons
-fonts/                 Bundled WOFF2 subsets
+extension/             Unpacked add-on — load this folder in Chrome
+  manifest.json        Manifest V3 entry point
+  dial.html / dial.js  New tab page
+  popup.html / popup.js Toolbar popup
+  styles.css           Design tokens and all UI styles
+  i18n.js              Translation engine (auto-detect, plurals, DOM binding)
+  locales/             UI translations, one readable file per language
+  _locales/            Extension name / description per Chrome locale
+  icons/               Generated 16 / 32 / 48 / 128 px icons
+  fonts/               Bundled WOFF2 subsets
 docs/                  README screenshots
 tests/                 Playwright harness (dev only)
 tools/                 Screenshot script, repo checks, favicon fixtures
@@ -105,11 +107,11 @@ tools/                 Screenshot script, repo checks, favicon fixtures
 
 ## Adding a language
 
-1. Copy `locales/en.js` to `locales/<code>.js` and translate the values.
-2. Add the file to `locales/index.js`.
-3. Add `_locales/<code>/messages.json` for the Chrome extension metadata.
+1. Copy `extension/locales/en.js` to `extension/locales/<code>.js` and translate the values.
+2. Add the file to `extension/locales/index.js`.
+3. Add `extension/_locales/<code>/messages.json` for the Chrome extension metadata.
 
-No build step or other code changes are required. `locales/en.js` is the
+No build step or other code changes are required. `extension/locales/en.js` is the
 reference dictionary — keep the same keys in every locale. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 

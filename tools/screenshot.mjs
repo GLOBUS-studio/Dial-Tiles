@@ -21,11 +21,12 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..');
-const docs = path.join(root, 'docs');
+const repoRoot = path.resolve(here, '..');
+const siteRoot = path.join(repoRoot, 'extension');
+const docs = path.join(repoRoot, 'docs');
 const port = Number(process.env.PORT || 4180);
 
-const require = createRequire(path.join(root, 'tests', 'package.json'));
+const require = createRequire(path.join(repoRoot, 'tests', 'package.json'));
 let chromium;
 try {
   ({ chromium } = require('playwright'));
@@ -34,7 +35,7 @@ try {
   process.exit(1);
 }
 
-const mockSource = readFileSync(path.join(root, 'tests', 'mock-chrome.js'), 'utf8');
+const mockSource = readFileSync(path.join(repoRoot, 'tests', 'mock-chrome.js'), 'utf8');
 
 // Favicon fixtures so docs/ screenshots show real brand marks without
 // depending on the network or on Chrome's local favicon cache.
@@ -84,8 +85,8 @@ const server = createServer(async (req, res) => {
     let pathname = decodeURIComponent(url.pathname);
     if (pathname === '/') pathname = '/dial.html';
 
-    const filePath = path.resolve(root, '.' + pathname);
-    if (!filePath.startsWith(root + path.sep) && filePath !== root) {
+    const filePath = path.resolve(siteRoot, '.' + pathname);
+    if (!filePath.startsWith(siteRoot + path.sep) && filePath !== siteRoot) {
       res.writeHead(403).end('Forbidden');
       return;
     }

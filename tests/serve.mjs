@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..');
+// The unpacked extension lives in extension/; serve it as the site root.
+const root = path.resolve(here, '..', 'extension');
 const port = Number(process.env.PORT || 4173);
 
 const MIME = {

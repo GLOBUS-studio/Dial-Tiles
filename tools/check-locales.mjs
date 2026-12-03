@@ -10,7 +10,9 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The unpacked extension lives in extension/; locales and manifest are there.
+const root = path.join(repoRoot, 'extension');
 const localesDir = path.join(root, 'locales');
 const errors = [];
 

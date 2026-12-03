@@ -13,7 +13,7 @@ Thanks for taking the time to improve Dial Tiles.
 
 ```bash
 # 1. Load the extension
-#    chrome://extensions/ -> Developer mode -> Load unpacked -> repository root
+#    chrome://extensions/ -> Developer mode -> Load unpacked -> select extension/
 
 # 2. Install the test harness (once)
 cd tests
@@ -36,14 +36,16 @@ CI runs the same Playwright suite on every push to `main` and on pull requests.
 
 ## Adding or updating a translation
 
-1. Copy `locales/en.js` to `locales/<code>.js` and translate the values.
-   Keep every key — `locales/en.js` is the reference dictionary.
-2. Add the file to `locales/index.js`. The order there is the order shown in
-   the language select.
-3. Add `_locales/<code>/messages.json` for the extension name and description
-   shown by Chrome (`manifest.json` uses `__MSG_appName__`). Chrome may use a
-   regional folder for some languages, e.g. `_locales/pt_BR` for `pt`; add the
-   mapping to `CHROME_LOCALE` in `tools/check-locales.mjs`.
+1. Copy `extension/locales/en.js` to `extension/locales/<code>.js` and translate
+   the values. Keep every key — `extension/locales/en.js` is the reference
+   dictionary.
+2. Add the file to `extension/locales/index.js`. The order there is the order
+   shown in the language select.
+3. Add `extension/_locales/<code>/messages.json` for the extension name and
+   description shown by Chrome (`extension/manifest.json` uses
+   `__MSG_appName__`). Chrome may use a regional folder for some languages,
+   e.g. `extension/_locales/pt_BR` for `pt`; add the mapping to `CHROME_LOCALE`
+   in `tools/check-locales.mjs`.
 
 The interface language is detected from Chrome / the browser on first run.
 A language the user picks explicitly is saved to `chrome.storage.sync`.
@@ -52,7 +54,7 @@ A language the user picks explicitly is saved to `chrome.storage.sync`.
 
 - [ ] `npm run check` passes in `tests/`
 - [ ] `npx playwright test` passes in `tests/`
-- [ ] New UI strings are added to every file in `locales/`
+- [ ] New UI strings are added to every file in `extension/locales/`
 - [ ] No new external dependencies or remote assets
 - [ ] Screenshots in `docs/` were regenerated if the visual design changed
       (`node tools/screenshot.mjs`)

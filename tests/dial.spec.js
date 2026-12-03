@@ -109,6 +109,30 @@ test.describe('Dial new tab', () => {
     await expect(page.locator('#tileCount')).toHaveText('Плитки: 3 / 80');
   });
 
+  test('opens tiles in a new tab by default and can switch to the same tab', async ({ page }) => {
+    await openDial(page);
+    const link = page.locator('.tile-link').first();
+    await expect(link).toHaveAttribute('target', '_blank');
+
+    await page.locator('#settingsBtn').click();
+    await page.locator('#openTiles').selectOption('same');
+    await expect.poll(async () => (await storage(page)).openInNewTab).toBe(false);
+
+    await page.locator('#doneSettings').click();
+    expect(await link.getAttribute('target')).toBeNull();
+  });
+
+  test('seeds default tiles on a fresh install', async ({ page }) => {
+    await openDial(page, {});
+
+    const names = ['Google', 'Gmail', 'Wikipedia', 'GitHub', 'ChatGPT', 'Claude', 'Reddit'];
+    await expect(page.locator('.tile-name')).toHaveText(names);
+
+    const data = await storage(page);
+    expect(data.groups_meta).toEqual([{ id: 'default', name: 'General' }]);
+    expect(data.group_default.map(tile => tile.name)).toEqual(names);
+  });
+
   test('imports a backup in replace mode', async ({ page }) => {
     await openDial(page);
     await page.locator('#settingsBtn').click();
@@ -124,7 +148,8 @@ test.describe('Dial new tab', () => {
           { id: 'imported', name: 'Imported', tiles: [{ name: 'MDN', url: 'https://developer.mozilla.org' }] }
         ],
         gridSize: 'large',
-        gridGap: 'small'
+        gridGap: 'small',
+        openInNewTab: false
       }))
     });
 
@@ -134,6 +159,8 @@ test.describe('Dial new tab', () => {
 
     await expect(page.locator('.group-tab').filter({ hasText: 'Imported' })).toBeVisible();
     await expect(page.locator('#tiles')).toHaveClass(/size-large/);
+    await expect(page.locator('#openTiles')).toHaveValue('same');
+    expect(await page.locator('.tile-link').first().getAttribute('target')).toBeNull();
     await expect(tileByName(page, 'MDN')).toBeVisible();
     await expect(page.locator('#statusMsg')).toContainText('Imported 1');
 

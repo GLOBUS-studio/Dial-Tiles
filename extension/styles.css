@@ -1413,6 +1413,11 @@ kbd {
   gap: 11px;
 }
 
+.field-row--single {
+  grid-template-columns: 1fr;
+  margin-top: 11px;
+}
+
 .settings-copy {
   margin-top: 11px;
   color: var(--muted);

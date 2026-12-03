@@ -21,7 +21,9 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 - Multiple groups (pill tab bar) with unlimited tiles per group
 - Drag & drop reordering within a group
 - Auto / Light / Dark theme (system preference + manual override + quick toggle)
-- Settings sheet: theme, language, grid size, gap, import / export
+- Settings sheet: theme, language, grid size, gap, open mode, import / export
+- Useful default tiles on a fresh install: Google, Gmail, Wikipedia, GitHub, ChatGPT, Claude, Reddit
+- Choose whether tiles open in the same tab or in a new one
 - 11 interface languages with automatic detection: EN, RU, UK, DE, ES, PT, FR, PL, TR, IT, ID
 - Export / Import (JSON, schema v2) with Replace or Merge modes
 - Replace import asks for confirmation and rolls back on a failed write
@@ -99,8 +101,11 @@ extension/             Unpacked add-on - load this folder in Chrome
   icons/               Generated 16 / 32 / 48 / 128 px icons
   fonts/               Bundled WOFF2 subsets
 docs/                  README screenshots
+docs/store/            Chrome Web Store screenshots and promo images
+docs/privacy.html      Public privacy policy page
+STORE.md               Chrome Web Store publishing checklist
 tests/                 Playwright harness (dev only)
-tools/                 Screenshot script, repo checks, favicon fixtures
+tools/                 Screenshot/store scripts, repo checks, packaging
 ```
 
 ---
@@ -133,6 +138,7 @@ favicon cache).
 | `group_<id>` | `TileObject[]` - tiles for that group |
 | `theme` | `'auto' \| 'light' \| 'dark'` |
 | `gridSize` / `gridGap` | `'small' \| 'medium' \| 'large'` |
+| `openInNewTab` | `true` (default) opens a tile in a new tab, `false` in the current tab |
 | `lang` | `'en' \| 'ru' \| 'uk' \| 'de' \| 'es' \| 'pt' \| 'fr' \| 'pl' \| 'tr' \| 'it' \| 'id'` (absent until the user picks one) |
 
 **Limits:** 80 tiles per group · ~12 groups · 8 192 bytes per storage key.
@@ -151,6 +157,7 @@ measured correctly.
   ],
   "gridSize": "medium",
   "gridGap":  "medium",
+  "openInNewTab": true,
   "exportDate": "2026-03-31T00:00:00.000Z"
 }
 ```
@@ -160,7 +167,8 @@ measured correctly.
 ## Privacy
 
 No analytics, no tracking, no third-party favicon service. Bookmarks and
-settings stay in Chrome sync. Read the full [privacy policy](PRIVACY.md).
+settings stay in Chrome sync. Read the full [privacy policy](PRIVACY.md) or the
+[published policy page](docs/privacy.html).
 
 ---
 
@@ -192,6 +200,31 @@ node tools/screenshot.mjs
 
 It writes `docs/screenshot.png`, `docs/screenshot-dark.png`,
 `docs/screenshot-settings.png` and `docs/screenshot-popup.png`.
+
+For the Chrome Web Store, generate the required 1280x800 screenshots and promo
+images:
+
+```powershell
+node tools/store-assets.mjs
+```
+
+They are written to `docs/store/`. See [STORE.md](STORE.md) for the full
+publishing checklist, listing copy and privacy answers.
+
+---
+
+## Publishing
+
+Package the extension for the Chrome Web Store:
+
+```powershell
+cd tests
+npm run package
+```
+
+The archive is written to `dist/dial-tiles-<version>.zip`. Store screenshots,
+listing copy, permission justifications and the publishing checklist are in
+[STORE.md](STORE.md).
 
 ---
 

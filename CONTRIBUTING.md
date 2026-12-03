@@ -59,3 +59,6 @@ A language the user picks explicitly is saved to `chrome.storage.sync`.
 - [ ] No new external dependencies or remote assets
 - [ ] Screenshots in `docs/` were regenerated if the visual design changed
       (`node tools/screenshot.mjs`)
+- [ ] Store assets in `docs/store/` were regenerated if the UI changed
+      (`node tools/store-assets.mjs`)
+- [ ] `npm run package` produces a valid zip in `dist/`

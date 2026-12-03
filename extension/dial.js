@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const searchInput     = document.getElementById('searchTiles');
   const gridSizeSelect  = document.getElementById('gridSize');
   const gridGapSelect   = document.getElementById('gridGap');
+  const openTilesSelect = document.getElementById('openTiles');
   const themeSelectEl   = document.getElementById('themeSelect');
   const themeToggleBtn  = document.getElementById('themeToggle');
   const settingsBtn     = document.getElementById('settingsBtn');
@@ -57,6 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let statusTimer   = null;
   let activeModal   = null;
   let currentTheme  = 'auto';
+  let openInNewTab  = true;
 
   const MAX_TILES            = 80;
   const SCHEMA_VERSION       = 2;
@@ -64,6 +66,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   const SYNC_TOTAL_QUOTA     = 102400;  // chrome.storage.sync.QUOTA_BYTES
   const SYNC_MAX_ITEMS       = 512;     // chrome.storage.sync.MAX_ITEMS
   const textEncoder          = new TextEncoder();
+
+  // Seeded only on a completely fresh install (see loadAllData).
+  const DEFAULT_TILES = [
+    { name: 'Google',   url: 'https://www.google.com' },
+    { name: 'Gmail',    url: 'https://mail.google.com' },
+    { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
+    { name: 'GitHub',   url: 'https://github.com' },
+    { name: 'ChatGPT',  url: 'https://chatgpt.com' },
+    { name: 'Claude',   url: 'https://claude.ai' },
+    { name: 'Reddit',   url: 'https://www.reddit.com' },
+  ];
 
   function utf8Bytes(value) {
     return textEncoder.encode(typeof value === 'string' ? value : JSON.stringify(value)).length;
@@ -557,24 +570,53 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (allData.tiles && !allData.groups_meta) {
           migrateV1(Array.isArray(allData.tiles) ? allData.tiles : []);
         } else {
-          groupsMeta = allData.groups_meta;
-          if (!Array.isArray(groupsMeta) || groupsMeta.length === 0) {
+          const hasGroups = Array.isArray(allData.groups_meta) && allData.groups_meta.length > 0;
+          const hasGroupData = Object.keys(allData).some(key => key.startsWith('group_'));
+          let seededTiles = null;
+
+          if (!hasGroups) {
             groupsMeta = [{ id: 'default', name: t('defaultGroupName') }];
-            saveGroupsMeta(groupsMeta);
+            if (!hasGroupData && !allData.tiles) {
+              seededTiles = DEFAULT_TILES.map(tile => ({ ...tile }));
+            }
+            if (seededTiles) {
+              chrome.storage.sync.set({
+                groups_meta: groupsMeta,
+                activeGroup: 'default',
+                group_default: seededTiles,
+              }, () => {
+                if (chrome.runtime.lastError) {
+                  showStatus(t('errSave', chrome.runtime.lastError.message), true);
+                }
+              });
+            } else {
+              saveGroupsMeta(groupsMeta);
+            }
+          } else {
+            groupsMeta = allData.groups_meta;
           }
+
           activeGroupId = allData.activeGroup || groupsMeta[0].id;
           if (!groupsMeta.find(g => g.id === activeGroupId)) {
             activeGroupId = groupsMeta[0].id;
           }
           groupsMeta.forEach(g => {
             const key = `group_${g.id}`;
-            tilesMap[g.id] = Array.isArray(allData[key]) ? allData[key] : [];
+            if (Array.isArray(allData[key])) {
+              tilesMap[g.id] = allData[key];
+            } else if (g.id === 'default' && seededTiles) {
+              tilesMap[g.id] = seededTiles;
+            } else {
+              tilesMap[g.id] = [];
+            }
           });
         }
 
         setGridClasses(allData.gridSize || 'medium', allData.gridGap || 'medium');
         gridSizeSelect.value = allData.gridSize || 'medium';
         gridGapSelect.value = allData.gridGap || 'medium';
+        openInNewTab = allData.openInNewTab !== false;
+        openTilesSelect.value = openInNewTab ? 'new' : 'same';
 
         resolve();
       });
@@ -774,7 +816,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         case 'Enter':
         case ' ':
           e.preventDefault();
-          window.open(tile.url, '_blank', 'noopener,noreferrer');
+          if (openInNewTab) {
+            window.open(tile.url, '_blank', 'noopener,noreferrer');
+          } else {
+            window.location.assign(tile.url);
+          }
           break;
         case 'Delete':
         case 'Backspace':
@@ -863,8 +909,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const linkEl = document.createElement('a');
       linkEl.className = 'tile-link';
       linkEl.href = tile.url;
-      linkEl.target = '_blank';
-      linkEl.rel = 'noopener noreferrer';
+      if (openInNewTab) {
+        linkEl.target = '_blank';
+        linkEl.rel = 'noopener noreferrer';
+      }
       linkEl.setAttribute('aria-label', t('ariaOpenTile', tile.name));
 
       const iconEl = document.createElement('span');
@@ -1080,6 +1128,34 @@ document.addEventListener('DOMContentLoaded', async () => {
   closeSettings.addEventListener('click', closeSettingsModal);
   doneSettings.addEventListener('click', closeSettingsModal);
 
+  function applyOpenMode() {
+    tilesDiv.querySelectorAll('.tile-link').forEach(link => {
+      if (openInNewTab) {
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+      } else {
+        link.removeAttribute('target');
+        link.removeAttribute('rel');
+      }
+    });
+  }
+
+  function saveOpenMode() {
+    const previous = openInNewTab;
+    const next = openTilesSelect.value !== 'same';
+    chrome.storage.sync.set({ openInNewTab: next }, () => {
+      if (chrome.runtime.lastError) {
+        openTilesSelect.value = previous ? 'new' : 'same';
+        showStatus(t('errSaveSettings', chrome.runtime.lastError.message), true);
+        return;
+      }
+      openInNewTab = next;
+      applyOpenMode();
+    });
+  }
+
+  openTilesSelect.addEventListener('change', saveOpenMode);
+
   // ==================== EXPORT ====================
   function exportTilesData() {
     const exportGroups = groupsMeta.map(g => ({
@@ -1092,6 +1168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       groups: exportGroups,
       gridSize: gridSizeSelect.value,
       gridGap: gridGapSelect.value,
+      openInNewTab,
       exportDate: new Date().toISOString(),
     };
     try {
@@ -1168,11 +1245,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const nextActiveGroup = groupsMetaNext[0].id;
     const gridSize = normalizeSize(data.gridSize);
     const gridGap = normalizeSize(data.gridGap);
+    const openInNewTab = data.openInNewTab !== false;
     const toSave = {
       groups_meta: groupsMetaNext,
       activeGroup: nextActiveGroup,
       gridSize,
       gridGap,
+      openInNewTab,
     };
     groupsMetaNext.forEach(g => { toSave[`group_${g.id}`] = tilesMapNext[g.id]; });
 
@@ -1182,6 +1261,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       activeGroupId: nextActiveGroup,
       gridSize,
       gridGap,
+      openInNewTab,
       toSave,
     };
   }
@@ -1261,6 +1341,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         gridSizeSelect.value = plan.gridSize;
         gridGapSelect.value = plan.gridGap;
         setGridClasses(plan.gridSize, plan.gridGap);
+        openInNewTab = plan.openInNewTab;
+        openTilesSelect.value = openInNewTab ? 'new' : 'same';
         renderTabBar();
         cachedTiles = getActiveTiles();
         renderTiles(cachedTiles);
@@ -1386,6 +1468,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (changes.lang) applyLanguageChange(changes.lang.newValue);
     if (changes.theme) applyTheme(changes.theme.newValue);
+    if (changes.openInNewTab) {
+      openInNewTab = changes.openInNewTab.newValue !== false;
+      openTilesSelect.value = openInNewTab ? 'new' : 'same';
+      applyOpenMode();
+    }
 
     let shouldRender = false;
 

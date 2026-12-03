@@ -7,7 +7,7 @@ Thanks for taking the time to improve Dial Tiles.
 - Open an issue for larger changes so the direction can be discussed first.
 - Keep pull requests focused: one fix or feature per PR.
 - The extension is plain HTML/CSS/JS. There is no build step and no runtime
-  dependencies — please keep it that way.
+  dependencies - please keep it that way.
 
 ## Local setup
 
@@ -37,7 +37,7 @@ CI runs the same Playwright suite on every push to `main` and on pull requests.
 ## Adding or updating a translation
 
 1. Copy `extension/locales/en.js` to `extension/locales/<code>.js` and translate
-   the values. Keep every key — `extension/locales/en.js` is the reference
+   the values. Keep every key - `extension/locales/en.js` is the reference
    dictionary.
 2. Add the file to `extension/locales/index.js`. The order there is the order
    shown in the language select.
@@ -55,6 +55,7 @@ A language the user picks explicitly is saved to `chrome.storage.sync`.
 - [ ] `npm run check` passes in `tests/`
 - [ ] `npx playwright test` passes in `tests/`
 - [ ] New UI strings are added to every file in `extension/locales/`
+- [ ] No long dashes (em/en) in text - use a hyphen or punctuation
 - [ ] No new external dependencies or remote assets
 - [ ] Screenshots in `docs/` were regenerated if the visual design changed
       (`node tools/screenshot.mjs`)

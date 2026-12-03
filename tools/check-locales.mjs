@@ -6,6 +6,7 @@
  *
  * Runs in CI before the Playwright suite (it takes milliseconds).
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +94,26 @@ try {
   }
 } catch (error) {
   errors.push(`manifest.json: ${error.message}`);
+}
+
+// Guard against long dashes (em, en, horizontal bar) sneaking back into copy.
+const BINARY_FILE = /\.(?:png|jpe?g|gif|webp|ico|woff2?|zip)$/i;
+const LONG_DASHES = [0x2014, 0x2013, 0x2015];
+try {
+  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean);
+  for (const file of tracked) {
+    if (BINARY_FILE.test(file)) continue;
+    const text = readFileSync(path.join(repoRoot, file), 'utf8');
+    for (const code of LONG_DASHES) {
+      if (text.includes(String.fromCharCode(code))) {
+        errors.push(`${file}: contains a long dash (U+${code.toString(16).toUpperCase()})`);
+      }
+    }
+  }
+} catch (error) {
+  errors.push(`long dash check failed: ${error.message}`);
 }
 
 if (errors.length) {

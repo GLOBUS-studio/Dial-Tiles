@@ -8,10 +8,10 @@
  *   cd tests && npm install
  *
  * Outputs:
- *   docs/screenshot.png          — new tab, light
- *   docs/screenshot-dark.png     — new tab, dark
- *   docs/screenshot-settings.png — settings dialog
- *   docs/screenshot-popup.png    — extension popup
+ *   docs/screenshot.png          - new tab, light
+ *   docs/screenshot-dark.png     - new tab, dark
+ *   docs/screenshot-settings.png - settings dialog
+ *   docs/screenshot-popup.png    - extension popup
  */
 import { createServer } from 'node:http';
 import { readFile, stat, mkdir } from 'node:fs/promises';

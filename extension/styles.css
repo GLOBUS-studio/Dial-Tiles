@@ -1,5 +1,5 @@
 /* ============================================================
-   DIAL — GLOBUS.studio design system
+   DIAL - GLOBUS.studio design system
    Fonts bundled locally (CSP-safe). No external assets except favicons.
    ============================================================ */
 
@@ -101,7 +101,7 @@
 }
 
 /* ============================================================
-   Tokens — light
+   Tokens - light
    ============================================================ */
 :root {
   color-scheme: light;
@@ -156,7 +156,7 @@
   --transition-std:  0.24s var(--ease);
 }
 
-/* Dark — manual */
+/* Dark - manual */
 [data-theme="dark"] {
   color-scheme: dark;
 
@@ -198,7 +198,7 @@
   --toast-text:        #182735;
 }
 
-/* Dark — system preference, unless light is forced */
+/* Dark - system preference, unless light is forced */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;

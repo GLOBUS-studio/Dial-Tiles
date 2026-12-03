@@ -7,7 +7,7 @@ Visual bookmark manager that replaces the new tab page with a fast, quiet tile
 grid. Redesigned in the GLOBUS.studio visual language: ink, red accent,
 Manrope / Montserrat, subtle grid, generous spacing.
 
-![Dial Tiles — light theme](docs/screenshot.png)
+![Dial Tiles - light theme](docs/screenshot.png)
 
 Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [docs/screenshot-settings.png](docs/screenshot-settings.png) · Popup: [docs/screenshot-popup.png](docs/screenshot-popup.png)
 
@@ -37,10 +37,10 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 1. Open `chrome://extensions/`
 2. Enable **Developer mode** (top-right toggle)
 3. Click **Load unpacked** → select the `extension/` folder
-4. Open a new tab — Dial Tiles appears instead of the default page
+4. Open a new tab - Dial Tiles appears instead of the default page
 
 > After editing source files, click the ↺ **Update** button on `chrome://extensions/` and reload any open Dial tabs.
-> To publish, zip the contents of `extension/` — that is the complete unpacked add-on.
+> To publish, zip the contents of `extension/` - that is the complete unpacked add-on.
 
 ---
 
@@ -88,7 +88,7 @@ also simulate a failed or partial write: set `window.__DIAL_FAIL_NEXT_SET__` or
 ### Project structure
 
 ```
-extension/             Unpacked add-on — load this folder in Chrome
+extension/             Unpacked add-on - load this folder in Chrome
   manifest.json        Manifest V3 entry point
   dial.html / dial.js  New tab page
   popup.html / popup.js Toolbar popup
@@ -112,7 +112,7 @@ tools/                 Screenshot script, repo checks, favicon fixtures
 3. Add `extension/_locales/<code>/messages.json` for the Chrome extension metadata.
 
 No build step or other code changes are required. `extension/locales/en.js` is the
-reference dictionary — keep the same keys in every locale. See
+reference dictionary - keep the same keys in every locale. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 The interface language is detected from Chrome / the browser on first run. If
@@ -123,14 +123,14 @@ the user picks a language explicitly, that choice is saved to
 
 ## Storage
 
-Uses `chrome.storage.sync` — data is synced across all signed-in Chrome devices.
+Uses `chrome.storage.sync` - data is synced across all signed-in Chrome devices.
 The only permissions are `storage` (tiles and settings) and `favicon` (local
 favicon cache).
 
 | Key | Content |
 |---|---|
-| `groups_meta` | `[{id, name}]` — group order and names |
-| `group_<id>` | `TileObject[]` — tiles for that group |
+| `groups_meta` | `[{id, name}]` - group order and names |
+| `group_<id>` | `TileObject[]` - tiles for that group |
 | `theme` | `'auto' \| 'light' \| 'dark'` |
 | `gridSize` / `gridGap` | `'small' \| 'medium' \| 'large'` |
 | `lang` | `'en' \| 'ru' \| 'uk' \| 'de' \| 'es' \| 'pt' \| 'fr' \| 'pl' \| 'tr' \| 'it' \| 'id'` (absent until the user picks one) |

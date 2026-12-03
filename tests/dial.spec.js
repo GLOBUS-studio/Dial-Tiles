@@ -199,6 +199,40 @@ test.describe('Dial new tab', () => {
 
     expect(overflow.name).toBeLessThanOrEqual(1);
     expect(overflow.host).toBeLessThanOrEqual(1);
+
+    // Actions live in their own column on the right: they must not cover
+    // the favicon or the text.
+    const layout = await page.locator('.tile').first().evaluate(tile => {
+      const rect = selector => tile.querySelector(selector).getBoundingClientRect();
+      const icon = rect('.tile-icon');
+      const name = rect('.tile-name');
+      const actions = rect('.tile-actions');
+      return {
+        iconRight: icon.right,
+        nameRight: name.right,
+        actionsLeft: actions.left,
+        actionsRight: actions.right,
+        tileRight: tile.getBoundingClientRect().right
+      };
+    });
+
+    expect(layout.actionsLeft).toBeGreaterThan(layout.iconRight);
+    expect(layout.nameRight).toBeLessThanOrEqual(layout.actionsLeft);
+    expect(layout.actionsRight).toBeLessThanOrEqual(layout.tileRight);
+  });
+
+  test('small tile delete asks for confirmation', async ({ page }) => {
+    await openDial(page, { ...defaultSeed, gridSize: 'small' });
+    const tile = tileByName(page, 'GitHub');
+    await tile.hover();
+    await tile.locator('.tile-actions .remove').click();
+
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    await expect(page.locator('#confirmText')).toContainText('GitHub');
+
+    await page.locator('#confirmCancel').click();
+    await expect(page.locator('#confirmModal')).toBeHidden();
+    await expect(page.locator('.tile')).toHaveCount(3);
   });
 });
 

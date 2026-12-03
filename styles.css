@@ -1059,7 +1059,8 @@ kbd {
 
 .tiles.size-small .tile-link {
   gap: 9px;
-  padding-right: 0;
+  /* Space for the action column so the buttons never cover the text. */
+  padding-right: 30px;
 }
 
 .tiles.size-small .tile-icon {
@@ -1094,10 +1095,10 @@ kbd {
 }
 
 .tiles.size-small .tile-actions {
-  left: 13px;
-  right: auto;
+  left: auto;
+  right: 6px;
   flex-direction: column;
-  gap: 0;
+  gap: 1px;
   padding: 2px;
   border-radius: 8px;
 }

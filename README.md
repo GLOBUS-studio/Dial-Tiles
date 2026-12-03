@@ -22,7 +22,7 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 - Drag & drop reordering within a group
 - Auto / Light / Dark theme (system preference + manual override + quick toggle)
 - Settings sheet: theme, language, grid size, gap, import / export
-- Automatic interface language detection (EN / RU / DE / UK), with a manual override
+- 11 interface languages with automatic detection: EN, RU, UK, DE, ES, PT, FR, PL, TR, IT, ID
 - Export / Import (JSON, schema v2) with Replace or Merge modes
 - Replace import asks for confirmation and rolls back on a failed write
 - Undo tile deletion (5-second window; deletion is saved immediately)
@@ -131,7 +131,7 @@ favicon cache).
 | `group_<id>` | `TileObject[]` — tiles for that group |
 | `theme` | `'auto' \| 'light' \| 'dark'` |
 | `gridSize` / `gridGap` | `'small' \| 'medium' \| 'large'` |
-| `lang` | `'en' \| 'ru' \| 'de' \| 'uk'` (absent until the user picks one) |
+| `lang` | `'en' \| 'ru' \| 'uk' \| 'de' \| 'es' \| 'pt' \| 'fr' \| 'pl' \| 'tr' \| 'it' \| 'id'` (absent until the user picks one) |
 
 **Limits:** 80 tiles per group · ~12 groups · 8 192 bytes per storage key.
 Quota checks count UTF-8 bytes, so Cyrillic names and non-ASCII URLs are

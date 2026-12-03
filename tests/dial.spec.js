@@ -235,14 +235,29 @@ test.describe('Dial new tab', () => {
     await expect(page.locator('.tile')).toHaveCount(3);
   });
 
-  test('hero subtitle stays on one line on desktop', async ({ page }) => {
-    await openDial(page, { ...defaultSeed, lang: 'ru' });
-    const lines = await page.locator('.hero-sub').evaluate(el => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      return range.getClientRects().length;
-    });
-    expect(lines).toBe(1);
+  test('hero subtitle stays on one line on desktop for every locale', async ({ page }) => {
+    await openDial(page);
+    const langs = await page.evaluate(() => getSupportedLanguages());
+    const wrapped = [];
+
+    for (const lang of langs) {
+      await page.evaluate(code => new Promise(resolve => setLanguage(code, resolve)), lang);
+      const lines = await page.locator('.hero-sub').evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      });
+      if (lines !== 1) wrapped.push(lang);
+    }
+
+    expect(wrapped).toEqual([]);
+  });
+
+  test('loads all 11 interface languages', async ({ page }) => {
+    await openDial(page);
+    const langs = await page.evaluate(() => getSupportedLanguages());
+    expect(langs).toEqual(['en', 'ru', 'uk', 'de', 'es', 'pt', 'fr', 'pl', 'tr', 'it', 'id']);
+    await expect(page.locator('#langSelect option')).toHaveCount(11);
   });
 });
 
@@ -271,5 +286,19 @@ test.describe('Language: Ukrainian', () => {
 
     await expect(page.locator('.hero h1')).toHaveText('Твій старт.');
     await expect(page.locator('#langSelect')).toHaveValue('uk');
+  });
+});
+
+test.describe('Language: Portuguese (Brazil)', () => {
+  test.use({ locale: 'pt-BR' });
+
+  test('maps pt-BR to the Portuguese locale', async ({ page }) => {
+    const seed = { ...defaultSeed };
+    delete seed.lang;
+
+    await openDial(page, seed);
+
+    await expect(page.locator('.hero h1')).toHaveText('Seu início.');
+    await expect(page.locator('#langSelect')).toHaveValue('pt');
   });
 });

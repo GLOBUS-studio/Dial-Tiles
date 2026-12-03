@@ -41,7 +41,9 @@ CI runs the same Playwright suite on every push to `main` and on pull requests.
 2. Add the file to `locales/index.js`. The order there is the order shown in
    the language select.
 3. Add `_locales/<code>/messages.json` for the extension name and description
-   shown by Chrome (`manifest.json` uses `__MSG_appName__`).
+   shown by Chrome (`manifest.json` uses `__MSG_appName__`). Chrome may use a
+   regional folder for some languages, e.g. `_locales/pt_BR` for `pt`; add the
+   mapping to `CHROME_LOCALE` in `tools/check-locales.mjs`.
 
 The interface language is detected from Chrome / the browser on first run.
 A language the user picks explicitly is saved to `chrome.storage.sync`.

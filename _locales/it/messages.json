@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Dial Tiles",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Segnalibri visivi a riquadri sincronizzati con il tuo account Google.",
+    "description": "Extension description"
+  }
+}

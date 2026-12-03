@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Dial Tiles",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Wizualne zakładki w kafelkach synchronizowane z kontem Google.",
+    "description": "Extension description"
+  }
+}

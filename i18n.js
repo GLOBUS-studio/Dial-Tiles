@@ -44,7 +44,8 @@ function loadLocaleBundles() {
 
 let _currentLang = 'en';
 
-// Pick a plural form index (0 one, 1 few, 2 many/other) for a count.
+// Pick a plural form index (0 one, 1 few, 2 many/other) for an array-based
+// translation. Object-based translations use CLDR categories directly.
 function pluralFormIndex(lang, count) {
   try {
     const rule = new Intl.PluralRules(lang).select(Number(count));
@@ -56,9 +57,19 @@ function pluralFormIndex(lang, count) {
   }
 }
 
+function pluralCategory(lang, count) {
+  try {
+    return new Intl.PluralRules(lang).select(Number(count));
+  } catch {
+    return 'other';
+  }
+}
+
 // Return translated string for key, substituting $1, $2, ... with args.
-// A translation may be an array of plural forms; the form is selected
-// from the first argument, which must be the count the phrase agrees with.
+// A translation may be:
+//   - an array of plural forms (one / few / many), or
+//   - an object keyed by CLDR categories: one, few, many, other.
+// The form is selected from the first argument, which must be the count.
 function t(key, ...args) {
   const dict = TRANSLATIONS[_currentLang] || TRANSLATIONS.en || {};
   const fallback = TRANSLATIONS.en || {};
@@ -68,6 +79,9 @@ function t(key, ...args) {
   if (Array.isArray(msg)) {
     const index = pluralFormIndex(_currentLang, args[0]);
     msg = msg[index] ?? msg[msg.length - 1];
+  } else if (msg && typeof msg === 'object') {
+    const category = pluralCategory(_currentLang, args[0]);
+    msg = msg[category] ?? msg.other ?? msg.many ?? msg.few ?? msg.one ?? key;
   }
   args.forEach((arg, i) => {
     // Use a function replacement so `$&`, `$'` and similar sequences

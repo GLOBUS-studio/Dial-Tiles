@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Dial Tiles",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Favoris visuels en tuiles synchronisés avec votre compte Google.",
+    "description": "Extension description"
+  }
+}

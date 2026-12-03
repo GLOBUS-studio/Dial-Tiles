@@ -18,6 +18,9 @@ const files = readdirSync(localesDir)
   .filter(name => /^[a-z]{2}(?:-[A-Z]{2})?\.js$/.test(name))
   .sort();
 
+// Chrome uses region-specific folders for some languages.
+const CHROME_LOCALE = { pt: 'pt_BR' };
+
 const dictionaries = {};
 for (const file of files) {
   const source = readFileSync(path.join(localesDir, file), 'utf8');
@@ -36,14 +39,15 @@ for (const file of files) {
   }
   dictionaries[file] = captured;
 
-  const messages = path.join(root, '_locales', captured.code, 'messages.json');
+  const chromeCode = CHROME_LOCALE[captured.code] || captured.code;
+  const messages = path.join(root, '_locales', chromeCode, 'messages.json');
   if (!existsSync(messages)) {
-    errors.push(`${file}: missing _locales/${captured.code}/messages.json`);
+    errors.push(`${file}: missing _locales/${chromeCode}/messages.json`);
   } else {
     try {
       JSON.parse(readFileSync(messages, 'utf8'));
     } catch (error) {
-      errors.push(`_locales/${captured.code}/messages.json: ${error.message}`);
+      errors.push(`_locales/${chromeCode}/messages.json: ${error.message}`);
     }
   }
 }

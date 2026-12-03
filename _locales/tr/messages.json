@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Dial Tiles",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Google hesabınızla senkronize görsel kutucuklu yer imleri.",
+    "description": "Extension description"
+  }
+}

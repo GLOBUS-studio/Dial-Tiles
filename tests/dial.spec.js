@@ -17,7 +17,8 @@ test.describe('Dial new tab', () => {
     await expect(page.locator('#tileModal')).toBeVisible();
     await page.locator('#tileName').fill('Example');
     await page.locator('#tileUrl').fill('example.org');
-    await page.locator('#submitBtn').click();
+    // Enter submits without depending on the modal's opening animation.
+    await page.locator('#tileUrl').press('Enter');
 
     await expect(page.locator('#tileModal')).toBeHidden();
     await expect(tileByName(page, 'Example')).toBeVisible();
@@ -68,9 +69,12 @@ test.describe('Dial new tab', () => {
 
     await expect(page.locator('.tile')).toHaveCount(2);
     await expect(page.locator('#statusMsg')).toContainText('deleted');
+    // Deletion is persisted immediately, not after the undo window.
+    await expect.poll(async () => (await storage(page)).group_default.length).toBe(2);
     await page.locator('.undo-btn').click();
     await expect(page.locator('.tile')).toHaveCount(3);
     await expect(tileByName(page, 'Notion')).toBeVisible();
+    await expect.poll(async () => (await storage(page)).group_default.length).toBe(3);
   });
 
   test('creates and switches groups', async ({ page }) => {
@@ -124,11 +128,20 @@ test.describe('Dial new tab', () => {
       }))
     });
 
-    await expect(page.locator('#settingsModal')).toBeVisible();
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    await expect(page.locator('#confirmText')).toContainText('This cannot be undone');
+    await page.locator('#confirmOk').click();
+
     await expect(page.locator('.group-tab').filter({ hasText: 'Imported' })).toBeVisible();
     await expect(page.locator('#tiles')).toHaveClass(/size-large/);
     await expect(tileByName(page, 'MDN')).toBeVisible();
     await expect(page.locator('#statusMsg')).toContainText('Imported 1');
+
+    const data = await storage(page);
+    expect(data.groups_meta).toEqual([{ id: 'imported', name: 'Imported' }]);
+    expect(data.group_imported).toHaveLength(1);
+    expect(data.group_default).toBeUndefined();
+    expect(data.group_work).toBeUndefined();
   });
 
   test('keyboard: Ctrl+K opens add modal, Escape closes it', async ({ page }) => {

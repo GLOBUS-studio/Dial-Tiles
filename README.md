@@ -12,7 +12,7 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 
 ## Features
 
-- Tile-based bookmarks with auto-loaded favicons
+- Tile-based bookmarks with favicons from Chrome's local cache (no third-party requests)
 - Command bar: search across names and URLs, `/` to focus
 - Add / edit in a focused modal, `Ctrl+K` from anywhere
 - Multiple groups (pill tab bar) with unlimited tiles per group
@@ -20,7 +20,8 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 - Auto / Light / Dark theme (system preference + manual override + quick toggle)
 - Settings sheet: theme, language, grid size, gap, import / export
 - Export / Import (JSON, schema v2) with Replace or Merge modes
-- Undo tile deletion (5-second window)
+- Replace import asks for confirmation and rolls back on a failed write
+- Undo tile deletion (5-second window; deletion is saved immediately)
 - EN / RU / DE interface
 - Keyboard-accessible, visible focus states, reduced-motion support
 - Self-contained: bundled WOFF2 fonts, no external CSS/JS
@@ -57,6 +58,7 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 ## Storage
 
 Uses `chrome.storage.sync` — data is synced across all signed-in Chrome devices.
+The only permissions are `storage` (tiles and settings) and `favicon` (local favicon cache).
 
 | Key | Content |
 |---|---|
@@ -67,6 +69,7 @@ Uses `chrome.storage.sync` — data is synced across all signed-in Chrome device
 | `lang` | `'en' \| 'ru' \| 'de'` |
 
 **Limits:** 80 tiles per group · ~12 groups · 8 192 bytes per storage key.
+Quota checks count UTF-8 bytes, so Cyrillic names and non-ASCII URLs are measured correctly.
 
 ---
 
@@ -114,8 +117,13 @@ npx playwright test
 ```
 
 What is covered: rendering, add / edit / delete + undo, search, groups, grid / theme /
-language settings, import, keyboard shortcuts, popup. `tests/mock-chrome.js` provides an
-in-memory `chrome.storage.sync` mock so the UI can run on a plain static server.
+language settings, import, keyboard shortcuts, popup. `tests/regressions.spec.js` adds
+quota and failed-write handling, import confirmation / rollback, multi-tab storage sync,
+favicon source, drag rules and pluralization.
+
+`tests/mock-chrome.js` provides an in-memory `chrome.storage.sync` mock so the UI can run
+on a plain static server. It can also simulate a failed or partial write for regression
+tests: set `window.__DIAL_FAIL_NEXT_SET__` or `window.__DIAL_FAIL_NEXT_SET_AFTER_WRITE__`.
 
 To preview manually:
 

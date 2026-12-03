@@ -58,8 +58,39 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeModal   = null;
   let currentTheme  = 'auto';
 
-  const MAX_TILES      = 80;
-  const SCHEMA_VERSION = 2;
+  const MAX_TILES            = 80;
+  const SCHEMA_VERSION       = 2;
+  const SYNC_ITEM_QUOTA      = 8192;    // chrome.storage.sync.QUOTA_BYTES_PER_ITEM
+  const SYNC_TOTAL_QUOTA     = 102400;  // chrome.storage.sync.QUOTA_BYTES
+  const SYNC_MAX_ITEMS       = 512;     // chrome.storage.sync.MAX_ITEMS
+  const textEncoder          = new TextEncoder();
+
+  function utf8Bytes(value) {
+    return textEncoder.encode(typeof value === 'string' ? value : JSON.stringify(value)).length;
+  }
+
+  function groupItemBytes(groupId, tiles) {
+    return utf8Bytes(`group_${groupId}`) + utf8Bytes(tiles);
+  }
+
+  function fitsItemQuota(groupId, tiles) {
+    return groupItemBytes(groupId, tiles) <= SYNC_ITEM_QUOTA;
+  }
+
+  // Returns 'item', 'total' or null. Mirrors Chrome sync quota accounting:
+  // key length plus UTF-8 bytes of the JSON-stringified value.
+  function syncUsageError(items) {
+    let total = 0;
+    let count = 0;
+    for (const [key, value] of Object.entries(items)) {
+      const itemBytes = utf8Bytes(key) + utf8Bytes(value);
+      if (itemBytes > SYNC_ITEM_QUOTA) return 'item';
+      total += itemBytes;
+      count++;
+    }
+    if (total > SYNC_TOTAL_QUOTA || count > SYNC_MAX_ITEMS) return 'total';
+    return null;
+  }
 
   // ==================== I18N ====================
   await initI18n();
@@ -160,7 +191,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeModal = modal;
     overlay.hidden = false;
     modal.hidden = false;
-    if (focusEl) window.requestAnimationFrame(() => focusEl.focus());
+    // Focus synchronously: a deferred focus can steal the caret from a field
+    // the user (or an automation script) has already started typing into.
+    if (focusEl) focusEl.focus();
   }
 
   function closeModal(modal = activeModal) {
@@ -217,26 +250,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // ==================== STATUS & UNDO ====================
-  function clearStatus() {
-    clearTimeout(statusTimer);
-    statusEl.textContent = '';
-    statusEl.className = 'toast';
-    statusTimer = null;
+  function clearPendingUndo() {
+    if (!pendingUndo) return;
+    clearTimeout(pendingUndo.timer);
+    pendingUndo = null;
   }
 
-  function commitDelete() {
-    if (!pendingUndo) return;
-    const { groupId } = pendingUndo;
-    pendingUndo = null;
-    saveTilesForGroup(groupId, tilesMap[groupId] || []);
+  function clearStatus() {
+    clearTimeout(statusTimer);
+    statusTimer = null;
+    clearPendingUndo();
+    statusEl.textContent = '';
+    statusEl.className = 'toast';
   }
 
   function showStatus(msg, isError = false, undoData = null) {
-    if (pendingUndo && !undoData) commitDelete();
     clearTimeout(statusTimer);
     statusEl.textContent = '';
 
     if (undoData) {
+      clearPendingUndo();
       pendingUndo = undoData;
       statusEl.className = 'toast status-undo';
 
@@ -248,27 +281,30 @@ document.addEventListener('DOMContentLoaded', async () => {
       undoBtn.textContent = t('btnUndo');
       undoBtn.className = 'undo-btn';
       undoBtn.addEventListener('click', () => {
+        if (!pendingUndo) return;
         clearTimeout(pendingUndo.timer);
         const undo = pendingUndo;
         pendingUndo = null;
-        const tiles = tilesMap[undo.groupId] || [];
-        tiles.splice(undo.idx, 0, undo.tile);
-        tilesMap[undo.groupId] = tiles;
-        saveTilesForGroup(undo.groupId, tiles);
-        if (undo.groupId === activeGroupId) {
-          cachedTiles = tiles;
-          renderTiles(tiles);
-        }
-        clearStatus();
+        const current = tilesMap[undo.groupId] || [];
+        const next = current.slice();
+        next.splice(Math.min(Math.max(undo.idx, 0), next.length), 0, undo.tile);
+        saveTilesForGroup(undo.groupId, next, ok => {
+          if (!ok) return;
+          tilesMap[undo.groupId] = next;
+          if (undo.groupId === activeGroupId) {
+            cachedTiles = next;
+            renderTiles(next);
+          }
+          clearStatus();
+        });
       });
 
       statusEl.appendChild(span);
       statusEl.appendChild(undoBtn);
-      pendingUndo.timer = setTimeout(() => {
-        commitDelete();
-        clearStatus();
-      }, 5000);
+      // The deletion is already persisted; the timer only hides the undo UI.
+      pendingUndo.timer = setTimeout(clearStatus, 5000);
     } else {
+      clearPendingUndo();
       statusEl.textContent = msg;
       statusEl.className = 'toast ' + (isError ? 'status-error' : 'status-ok');
       statusTimer = setTimeout(clearStatus, 3800);
@@ -282,9 +318,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   function getFaviconUrl(tile) {
     if (tile.icon && isValidHttpUrl(tile.icon)) return tile.icon;
     try {
-      const { hostname } = new URL(tile.url);
-      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`;
-    } catch { return FAVICON_FALLBACK; }
+      const pageUrl = new URL(tile.url).href;
+      // Chrome's local favicon cache: no third-party request, no hostname leak.
+      if (chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+        return chrome.runtime.getURL(
+          `/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=64`
+        );
+      }
+    } catch { /* fall through to the bundled fallback */ }
+    return FAVICON_FALLBACK;
   }
 
   // ==================== CONFIRM / INPUT MODALS ====================
@@ -303,10 +345,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inputModalTitle.textContent = title;
     inputModalField.value = defaultValue || '';
     openModal(inputModal, inputModalField);
-    window.requestAnimationFrame(() => {
-      inputModalField.focus();
-      inputModalField.select();
-    });
+    inputModalField.select();
 
     function submit() {
       const val = inputModalField.value.trim();
@@ -419,20 +458,72 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  function saveTilesForGroup(groupId, tiles) {
-    const estimated = JSON.stringify(tiles).length;
-    if (estimated > chrome.storage.sync.QUOTA_BYTES_PER_ITEM * 0.9) {
+  // Persists one group. Calls back with true only after storage confirms the
+  // write, so callers never update the UI and report success on a failed save.
+  function saveTilesForGroup(groupId, tiles, onDone) {
+    const done = ok => { if (typeof onDone === 'function') onDone(ok); };
+
+    if (!fitsItemQuota(groupId, tiles)) {
       showStatus(t('errQuota'), true);
-      return;
+      done(false);
+      return false;
     }
+
     chrome.storage.sync.set({ [`group_${groupId}`]: tiles }, () => {
-      if (chrome.runtime.lastError) {
-        const msg = chrome.runtime.lastError.message || '';
+      const err = chrome.runtime.lastError;
+      if (err) {
+        const msg = err.message || '';
         showStatus(
           msg.toLowerCase().includes('quota') ? t('errQuota') : t('errSave', msg),
           true
         );
+        done(false);
+        return;
       }
+      done(true);
+    });
+    return true;
+  }
+
+  // Writes several keys as one logical operation and restores the previous
+  // storage snapshot if the write fails. Used by import so a failed import
+  // never destroys existing tiles.
+  function commitSyncBatch(toSave, keysToRemove, onDone) {
+    chrome.storage.sync.get(null, oldData => {
+      const finish = ok => { if (typeof onDone === 'function') onDone(ok); };
+      if (chrome.runtime.lastError) {
+        showStatus(t('errSave', chrome.runtime.lastError.message), true);
+        finish(false);
+        return;
+      }
+      const previous = oldData || {};
+
+      chrome.storage.sync.set(toSave, () => {
+        const err = chrome.runtime.lastError;
+        if (err) {
+          const message = err.message || '';
+          const newOnly = Object.keys(toSave).filter(k => !(k in previous));
+          const reportFailure = () => {
+            showStatus(
+              message.toLowerCase().includes('quota') ? t('errQuota') : t('errImport', message),
+              true
+            );
+            finish(false);
+          };
+          // Restore the snapshot, then drop keys that did not exist before.
+          chrome.storage.sync.set(previous, () => {
+            if (newOnly.length) chrome.storage.sync.remove(newOnly, reportFailure);
+            else reportFailure();
+          });
+          return;
+        }
+
+        if (keysToRemove && keysToRemove.length) {
+          chrome.storage.sync.remove(keysToRemove, () => finish(true));
+        } else {
+          finish(true);
+        }
+      });
     });
   }
 
@@ -561,7 +652,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function switchGroup(id) {
     if (!groupsMeta.find(g => g.id === id)) return;
-    if (pendingUndo) commitDelete();
     editIndex = -1;
     activeGroupId = id;
     searchInput.value = '';
@@ -607,6 +697,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     showConfirm(t('confirmDeleteGroup', name), () => {
+      if (pendingUndo && pendingUndo.groupId === id) clearStatus();
       chrome.storage.sync.remove(`group_${id}`);
       groupsMeta = groupsMeta.filter(g => g.id !== id);
       delete tilesMap[id];
@@ -624,8 +715,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ==================== DRAG & DROP ====================
-  function addDragListeners(tileEl, idx) {
-    tileEl.setAttribute('draggable', 'true');
+  function addDragListeners(tileEl, idx, canDrag = true) {
+    tileEl.setAttribute('draggable', canDrag ? 'true' : 'false');
+    // Reordering a filtered grid would silently move hidden tiles, so drag is
+    // disabled while the search query is active.
+    if (!canDrag) return;
 
     tileEl.addEventListener('dragstart', e => {
       dragSrcIdx = idx;
@@ -648,13 +742,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     tileEl.addEventListener('drop', e => {
       e.preventDefault();
       if (dragSrcIdx === null || dragSrcIdx === idx) return;
-      const tiles = [...(tilesMap[activeGroupId] || [])];
-      const moved = tiles.splice(dragSrcIdx, 1)[0];
-      tiles.splice(idx, 0, moved);
-      tilesMap[activeGroupId] = tiles;
-      cachedTiles = tiles;
-      saveTilesForGroup(activeGroupId, tiles);
-      renderTiles(tiles);
+      const groupId = activeGroupId;
+      const previous = [...(tilesMap[groupId] || [])];
+      const next = previous.slice();
+      const moved = next.splice(dragSrcIdx, 1)[0];
+      if (!moved) return;
+      next.splice(Math.min(idx, next.length), 0, moved);
+      saveTilesForGroup(groupId, next, ok => {
+        if (!ok) {
+          if (groupId === activeGroupId) renderTiles(previous);
+          return;
+        }
+        tilesMap[groupId] = next;
+        if (groupId === activeGroupId) {
+          cachedTiles = next;
+          renderTiles(next);
+        }
+      });
     });
   }
 
@@ -825,7 +929,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       tileEl.appendChild(linkEl);
       tileEl.appendChild(actionsEl);
 
-      addDragListeners(tileEl, idx);
+      addDragListeners(tileEl, idx, !q);
       addKeyboardListeners(tileEl, idx, tile);
       tilesDiv.appendChild(tileEl);
     });
@@ -844,15 +948,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function handleRemoveTile(idx, tile) {
     showConfirm(t('confirmDelete', tile.name), () => {
-      const tiles = [...(tilesMap[activeGroupId] || [])];
-      tiles.splice(idx, 1);
-      tilesMap[activeGroupId] = tiles;
-      cachedTiles = tiles;
-      renderTiles(tiles);
-      showStatus(t('msgUndoDelete', tile.name), false, {
-        tile,
-        idx,
-        groupId: activeGroupId,
+      const groupId = activeGroupId;
+      const current = [...(tilesMap[groupId] || [])];
+      let actualIdx = idx;
+      if (current[actualIdx] !== tile) actualIdx = current.indexOf(tile);
+      if (actualIdx < 0) return;
+
+      const next = current.slice();
+      next.splice(actualIdx, 1);
+      // Persist immediately. Keep an undo affordance for 5 seconds, but a
+      // closed tab must not resurrect the deleted tile.
+      saveTilesForGroup(groupId, next, ok => {
+        if (!ok) return;
+        tilesMap[groupId] = next;
+        if (groupId === activeGroupId) {
+          cachedTiles = next;
+          renderTiles(next);
+        }
+        showStatus(t('msgUndoDelete', tile.name), false, {
+          tile,
+          idx: actualIdx,
+          groupId,
+        });
       });
     });
   }
@@ -860,6 +977,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ==================== FORM CRUD ====================
   form.addEventListener('submit', e => {
     e.preventDefault();
+    if (submitBtn.disabled) return;
+
     const name    = tileNameInput.value.trim();
     const rawUrl  = tileUrlInput.value.trim();
     const rawIcon = tileIconInput.value.trim();
@@ -869,26 +988,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!name) { showStatus(t('errEnterName'), true); return; }
     if (!isValidHttpUrl(formatted)) { showStatus(t('errEnterUrl'), true); return; }
 
-    const tiles = [...(tilesMap[activeGroupId] || [])];
+    const groupId = activeGroupId;
+    const current = [...(tilesMap[groupId] || [])];
+    const next = current.slice();
+    const record = iconUrl ? { name, url: formatted, icon: iconUrl } : { name, url: formatted };
+    const wasEditing = editIndex >= 0;
 
-    if (editIndex >= 0) {
-      tiles[editIndex] = iconUrl ? { name, url: formatted, icon: iconUrl } : { name, url: formatted };
+    if (wasEditing) {
+      next[editIndex] = record;
     } else {
-      if (tiles.length >= MAX_TILES) {
+      if (next.length >= MAX_TILES) {
         showStatus(t('errTileLimit', MAX_TILES), true);
         return;
       }
-      tiles.push(iconUrl ? { name, url: formatted, icon: iconUrl } : { name, url: formatted });
+      next.push(record);
     }
 
-    const wasEditing = editIndex >= 0;
-    tilesMap[activeGroupId] = tiles;
-    cachedTiles = tiles;
-    saveTilesForGroup(activeGroupId, tiles);
-    resetForm();
-    closeModal(tileModal);
-    renderTiles(tiles);
-    showStatus(t(wasEditing ? 'msgUpdated' : 'msgSaved'));
+    submitBtn.disabled = true;
+    saveTilesForGroup(groupId, next, ok => {
+      if (!ok) {
+        // Keep the modal open and the form filled so the user can retry.
+        submitBtn.disabled = (editIndex < 0) && (current.length >= MAX_TILES);
+        return;
+      }
+      tilesMap[groupId] = next;
+      if (groupId === activeGroupId) {
+        cachedTiles = next;
+        resetForm();
+        closeModal(tileModal);
+        renderTiles(next);
+      }
+      showStatus(t(wasEditing ? 'msgUpdated' : 'msgSaved'));
+    });
   });
 
   // Global shortcuts
@@ -978,6 +1109,205 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ==================== IMPORT ====================
+  const VALID_SIZES = ['small', 'medium', 'large'];
+
+  function normalizeSize(value) {
+    return VALID_SIZES.includes(value) ? value : 'medium';
+  }
+
+  function parseImportedGroups(data) {
+    let rawGroups;
+    if (Array.isArray(data.groups)) {
+      rawGroups = data.groups;
+    } else if (Array.isArray(data.tiles)) {
+      rawGroups = [{ id: 'default', name: t('defaultGroupName'), tiles: data.tiles }];
+    } else {
+      return null;
+    }
+
+    const usedIds = new Set();
+    const groups = [];
+    let totalTiles = 0;
+    let skippedTiles = 0;
+
+    rawGroups.forEach(raw => {
+      if (!raw || typeof raw !== 'object') return;
+
+      let id = typeof raw.id === 'string' && raw.id ? raw.id : generateId();
+      while (usedIds.has(id)) id = generateId();
+      usedIds.add(id);
+
+      const rawTiles = Array.isArray(raw.tiles) ? raw.tiles : [];
+      const valid = rawTiles.filter(isValidTile);
+      const capped = valid.slice(0, MAX_TILES);
+      skippedTiles += rawTiles.length - capped.length;
+      totalTiles += capped.length;
+
+      const name = typeof raw.name === 'string' && raw.name.trim()
+        ? raw.name.trim()
+        : t('defaultGroupName');
+      groups.push({ id, name, tiles: capped });
+    });
+
+    return { groups, totalTiles, skippedTiles };
+  }
+
+  function buildReplacePlan(parsed, data) {
+    const groupsMetaNext = parsed.groups.map(g => ({ id: g.id, name: g.name }));
+    const tilesMapNext = {};
+    parsed.groups.forEach(g => { tilesMapNext[g.id] = g.tiles; });
+
+    if (groupsMetaNext.length === 0) {
+      groupsMetaNext.push({ id: 'default', name: t('defaultGroupName') });
+      tilesMapNext.default = [];
+    }
+
+    const nextActiveGroup = groupsMetaNext[0].id;
+    const gridSize = normalizeSize(data.gridSize);
+    const gridGap = normalizeSize(data.gridGap);
+    const toSave = {
+      groups_meta: groupsMetaNext,
+      activeGroup: nextActiveGroup,
+      gridSize,
+      gridGap,
+    };
+    groupsMetaNext.forEach(g => { toSave[`group_${g.id}`] = tilesMapNext[g.id]; });
+
+    return {
+      groupsMetaNext,
+      tilesMapNext,
+      activeGroupId: nextActiveGroup,
+      gridSize,
+      gridGap,
+      toSave,
+    };
+  }
+
+  function buildMergePlan(parsed) {
+    const nextMap = {};
+    groupsMeta.forEach(g => { nextMap[g.id] = [...(tilesMap[g.id] || [])]; });
+
+    let newCount = 0;
+    let skipCount = 0;
+
+    parsed.groups.forEach(importedGroup => {
+      const targetId = groupsMeta.find(g => g.id === importedGroup.id)?.id
+        || groupsMeta.find(g => g.name === importedGroup.name)?.id
+        || activeGroupId;
+
+      const existing = [...(nextMap[targetId] || [])];
+      const existingUrls = new Set(existing.map(tile => tile.url));
+
+      importedGroup.tiles.forEach(tile => {
+        if (existingUrls.has(tile.url) || existing.length >= MAX_TILES) {
+          skipCount++;
+        } else {
+          existing.push(tile);
+          existingUrls.add(tile.url);
+          newCount++;
+        }
+      });
+      nextMap[targetId] = existing;
+    });
+
+    const toSave = {};
+    groupsMeta.forEach(g => {
+      if (JSON.stringify(nextMap[g.id]) !== JSON.stringify(tilesMap[g.id] || [])) {
+        toSave[`group_${g.id}`] = nextMap[g.id];
+      }
+    });
+
+    return { nextMap, toSave, newCount, skipCount };
+  }
+
+  function applyReplaceImport(parsed, data) {
+    const plan = buildReplacePlan(parsed, data);
+
+    chrome.storage.sync.get(null, oldData => {
+      if (chrome.runtime.lastError) {
+        showStatus(t('errLoad', chrome.runtime.lastError.message), true);
+        return;
+      }
+      const previous = oldData || {};
+      const finalItems = {};
+      Object.keys(previous).forEach(key => {
+        if (!key.startsWith('group_')) finalItems[key] = previous[key];
+      });
+      Object.assign(finalItems, plan.toSave);
+
+      if (syncUsageError(finalItems)) {
+        showStatus(t('errQuota'), true);
+        return;
+      }
+
+      const newGroupKeys = new Set(
+        Object.keys(plan.toSave).filter(key => key.startsWith('group_'))
+      );
+      const keysToRemove = Object.keys(previous).filter(
+        key => key.startsWith('group_') && !newGroupKeys.has(key)
+      );
+
+      commitSyncBatch(plan.toSave, keysToRemove, ok => {
+        if (!ok) return;
+
+        clearStatus();
+        groupsMeta = plan.groupsMetaNext;
+        tilesMap = plan.tilesMapNext;
+        activeGroupId = plan.activeGroupId;
+        searchInput.value = '';
+        gridSizeSelect.value = plan.gridSize;
+        gridGapSelect.value = plan.gridGap;
+        setGridClasses(plan.gridSize, plan.gridGap);
+        renderTabBar();
+        cachedTiles = getActiveTiles();
+        renderTiles(cachedTiles);
+        showStatus(
+          parsed.skippedTiles
+            ? t('msgImportedSkipped', parsed.totalTiles, parsed.skippedTiles)
+            : t('msgImported', parsed.totalTiles)
+        );
+      });
+    });
+  }
+
+  function applyMergeImport(parsed) {
+    const plan = buildMergePlan(parsed);
+
+    chrome.storage.sync.get(null, oldData => {
+      if (chrome.runtime.lastError) {
+        showStatus(t('errLoad', chrome.runtime.lastError.message), true);
+        return;
+      }
+      const previous = oldData || {};
+      const finalItems = { ...previous, ...plan.toSave };
+
+      if (syncUsageError(finalItems)) {
+        showStatus(t('errQuota'), true);
+        return;
+      }
+
+      const finishMerge = () => {
+        Object.keys(plan.toSave).forEach(key => {
+          const id = key.slice('group_'.length);
+          tilesMap[id] = plan.nextMap[id];
+        });
+        cachedTiles = getActiveTiles();
+        renderTabBar();
+        renderTiles(cachedTiles);
+        showStatus(t('msgMerged', plan.skipCount, plan.newCount));
+      };
+
+      if (Object.keys(plan.toSave).length === 0) {
+        finishMerge();
+        return;
+      }
+
+      commitSyncBatch(plan.toSave, [], ok => {
+        if (ok) finishMerge();
+      });
+    });
+  }
+
   function importTilesData(file) {
     const importMode = document.querySelector('input[name="importMode"]:checked')?.value || 'replace';
     const reader = new FileReader();
@@ -994,96 +1324,25 @@ document.addEventListener('DOMContentLoaded', async () => {
           showStatus(t('schemaVersionWarning', data.schemaVersion), false);
         }
 
-        let importedGroups;
-        if (data.groups && Array.isArray(data.groups)) {
-          importedGroups = data.groups;
-        } else if (data.tiles && Array.isArray(data.tiles)) {
-          importedGroups = [{ id: 'default', name: t('defaultGroupName'), tiles: data.tiles }];
-        } else {
+        const parsed = parseImportedGroups(data);
+        if (!parsed) {
           showStatus(t('errImportFormat'), true);
           return;
         }
 
+        // Reject oversized payloads before touching existing data.
+        if (parsed.groups.some(g => !fitsItemQuota(g.id, g.tiles))) {
+          showStatus(t('errQuota'), true);
+          return;
+        }
+
         if (importMode === 'replace') {
-          const keysToRemove = groupsMeta.map(g => `group_${g.id}`);
-          chrome.storage.sync.remove(keysToRemove);
-          groupsMeta = [];
-          tilesMap = {};
-          let totalImported = 0;
-          let totalSkipped = 0;
-
-          importedGroups.forEach(g => {
-            const valid = (g.tiles || []).filter(isValidTile);
-            const capped = valid.slice(0, MAX_TILES);
-            totalImported += capped.length;
-            totalSkipped += (g.tiles || []).length - capped.length;
-            const id = g.id || generateId();
-            groupsMeta.push({ id, name: g.name || t('defaultGroupName') });
-            tilesMap[id] = capped;
-          });
-
-          if (groupsMeta.length === 0) {
-            groupsMeta = [{ id: 'default', name: t('defaultGroupName') }];
-            tilesMap = { default: [] };
-          }
-
-          activeGroupId = groupsMeta[0].id;
-          const toSave = {
-            groups_meta: groupsMeta,
-            activeGroup: activeGroupId,
-            gridSize: data.gridSize || 'medium',
-            gridGap: data.gridGap || 'medium',
-          };
-          groupsMeta.forEach(g => { toSave[`group_${g.id}`] = tilesMap[g.id]; });
-
-          chrome.storage.sync.set(toSave, () => {
-            if (chrome.runtime.lastError) {
-              showStatus(t('errImport', chrome.runtime.lastError.message), true);
-              return;
-            }
-            applyGridSettings();
-            renderTabBar();
-            const tiles = getActiveTiles();
-            cachedTiles = tiles;
-            renderTiles(tiles);
-            showStatus(
-              totalSkipped
-                ? t('msgImportedSkipped', totalImported, totalSkipped)
-                : t('msgImported', totalImported)
-            );
-          });
+          showConfirm(
+            t('confirmImportReplace', parsed.groups.length, parsed.totalTiles),
+            () => applyReplaceImport(parsed, data)
+          );
         } else {
-          let newCount = 0;
-          let skipCount = 0;
-
-          importedGroups.forEach(importedGroup => {
-            const targetId = groupsMeta.find(g => g.id === importedGroup.id)?.id
-              || groupsMeta.find(g => g.name === importedGroup.name)?.id
-              || activeGroupId;
-
-            const existing = [...(tilesMap[targetId] || [])];
-            const existingUrls = new Set(existing.map(tile => tile.url));
-
-            (importedGroup.tiles || []).filter(isValidTile).forEach(tile => {
-              if (existingUrls.has(tile.url)) {
-                skipCount++;
-              } else if (existing.length >= MAX_TILES) {
-                skipCount++;
-              } else {
-                existing.push(tile);
-                existingUrls.add(tile.url);
-                newCount++;
-              }
-            });
-            tilesMap[targetId] = existing;
-            saveTilesForGroup(targetId, existing);
-          });
-
-          const tiles = getActiveTiles();
-          cachedTiles = tiles;
-          renderTabBar();
-          renderTiles(tiles);
-          showStatus(t('msgMerged', newCount, skipCount));
+          applyMergeImport(parsed);
         }
       } catch (err) {
         showStatus(t('errImportFile', err.message), true);
@@ -1118,23 +1377,63 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ==================== STORAGE SYNC ACROSS TABS ====================
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
+
+    const changedKeys = Object.keys(changes);
+    if (changedKeys.length === 0) return;
+
     if (changes.lang) applyLanguageChange(changes.lang.newValue);
     if (changes.theme) applyTheme(changes.theme.newValue);
 
-    const activeKey = `group_${activeGroupId}`;
-    if (changes[activeKey]) {
-      const newTiles = changes[activeKey].newValue || [];
-      tilesMap[activeGroupId] = newTiles;
-      cachedTiles = newTiles;
-      renderTiles(newTiles);
-    }
+    let shouldRender = false;
+
+    // Process the group list first: group_* changes must be checked against
+    // the new list, not against the stale in-memory one.
     if (changes.groups_meta) {
-      groupsMeta = changes.groups_meta.newValue || [];
-      renderTabBar();
-      updateGroupHeader((tilesMap[activeGroupId] || []).length);
+      const nextMeta = Array.isArray(changes.groups_meta.newValue)
+        ? changes.groups_meta.newValue
+        : [];
+      if (nextMeta.length > 0) {
+        groupsMeta = nextMeta;
+        const ids = new Set(groupsMeta.map(g => g.id));
+        Object.keys(tilesMap).forEach(id => {
+          if (!ids.has(id)) delete tilesMap[id];
+        });
+        groupsMeta.forEach(g => {
+          if (!Array.isArray(tilesMap[g.id])) tilesMap[g.id] = [];
+        });
+        if (!ids.has(activeGroupId)) activeGroupId = groupsMeta[0].id;
+        renderTabBar();
+        shouldRender = true;
+      }
     }
+
+    if (changes.activeGroup) {
+      const nextId = changes.activeGroup.newValue;
+      if (nextId && nextId !== activeGroupId && groupsMeta.some(g => g.id === nextId)) {
+        activeGroupId = nextId;
+        editIndex = -1;
+        shouldRender = true;
+      }
+    }
+
+    changedKeys.forEach(key => {
+      if (!key.startsWith('group_')) return;
+      const id = key.slice('group_'.length);
+      if (!groupsMeta.some(g => g.id === id)) return;
+      const newTiles = Array.isArray(changes[key].newValue)
+        ? changes[key].newValue
+        : [];
+      tilesMap[id] = newTiles;
+      if (id === activeGroupId) shouldRender = true;
+    });
+
     if (changes.gridSize || changes.gridGap) {
       applyGridSettings();
+    }
+
+    if (shouldRender) {
+      cachedTiles = getActiveTiles();
+      renderTiles(cachedTiles);
     }
   });
 

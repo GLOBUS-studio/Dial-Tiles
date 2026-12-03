@@ -5,6 +5,32 @@
   const seed = window.__DIAL_SEED__ || {};
   const data = JSON.parse(JSON.stringify(seed));
   const listeners = [];
+  let lastError;
+
+  // Tests can set window.__DIAL_FAIL_NEXT_SET__ = true to make the next
+  // storage.sync.set() call fail once, like a quota or I/O error.
+  // __DIAL_FAIL_NEXT_SET_AFTER_WRITE__ simulates a partial write: data is
+  // changed, then the callback reports an error.
+  function takeFailure() {
+    if (window.__DIAL_FAIL_NEXT_SET__) {
+      window.__DIAL_FAIL_NEXT_SET__ = false;
+      return { message: 'Simulated storage failure' };
+    }
+    if (window.__DIAL_FAIL_NEXT_SET_AFTER_WRITE__) {
+      window.__DIAL_FAIL_NEXT_SET_AFTER_WRITE__ = false;
+      return { message: 'Simulated partial storage failure', afterWrite: true };
+    }
+    return null;
+  }
+
+  function invoke(callback, error) {
+    lastError = error || undefined;
+    try {
+      if (typeof callback === 'function') callback();
+    } finally {
+      lastError = undefined;
+    }
+  }
 
   function emit(changes) {
     if (!Object.keys(changes).length) return;
@@ -40,13 +66,23 @@
     },
 
     set(items, cb) {
+      const failure = takeFailure();
+      if (failure && !failure.afterWrite) {
+        queueMicrotask(() => invoke(cb, failure));
+        return Promise.resolve();
+      }
+
       const changes = {};
       Object.keys(items).forEach(k => {
         changes[k] = { oldValue: data[k], newValue: items[k] };
         data[k] = JSON.parse(JSON.stringify(items[k]));
       });
-      if (typeof cb === 'function') queueMicrotask(cb);
-      queueMicrotask(() => emit(changes));
+
+      const error = failure ? failure : undefined;
+      queueMicrotask(() => {
+        emit(changes);
+        invoke(cb, error);
+      });
       return Promise.resolve();
     },
 
@@ -89,7 +125,7 @@
   window.chrome = {
     runtime: {
       id: 'dial-test-extension',
-      get lastError() { return undefined; },
+      get lastError() { return lastError; },
       getURL(path) { return new URL(String(path).replace(/^\//, ''), location.href).href; }
     },
     storage: {

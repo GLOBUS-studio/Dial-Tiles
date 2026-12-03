@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openDial, storage, tileByName } from './helpers.js';
+import { defaultSeed, openDial, storage, tileByName } from './helpers.js';
 
 test.describe('Dial new tab', () => {
   test('renders groups, tiles and counts', async ({ page }) => {
@@ -176,5 +176,42 @@ test.describe('Dial new tab', () => {
     expect(overflow).toBeLessThanOrEqual(1);
     await expect(page.locator('#searchTiles')).toBeVisible();
     await expect(page.locator('.tile')).toHaveCount(3);
+  });
+
+  test('small tiles keep short names and hosts unclipped', async ({ page }) => {
+    await openDial(page, {
+      ...defaultSeed,
+      gridSize: 'small',
+      group_default: [
+        { name: 'LinkedIn', url: 'https://www.linkedin.com/feed/' },
+        { name: 'GS APAC', url: 'https://glassdoor.com/partner/GS-APAC' }
+      ]
+    });
+
+    const overflow = await page.locator('.tile').first().evaluate(tile => {
+      const name = tile.querySelector('.tile-name');
+      const host = tile.querySelector('.tile-host');
+      return {
+        name: name.scrollWidth - name.clientWidth,
+        host: host.scrollWidth - host.clientWidth
+      };
+    });
+
+    expect(overflow.name).toBeLessThanOrEqual(1);
+    expect(overflow.host).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe('Language', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('auto-detects the browser language on first run', async ({ page }) => {
+    const seed = { ...defaultSeed };
+    delete seed.lang;
+
+    await openDial(page, seed);
+
+    await expect(page.locator('.hero h1')).toHaveText('Dein Dial.');
+    await expect(page.locator('#langSelect')).toHaveValue('de');
   });
 });

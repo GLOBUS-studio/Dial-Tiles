@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Dial Tiles</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,7 +23,7 @@
         </span>
         <span class="brand-copy">
           <span class="brand-name">DIAL</span>
-          <span class="brand-sub">GLOBUS.studio</span>
+          <span class="brand-sub">by GLOBUS.studio</span>
         </span>
       </a>
 
@@ -90,7 +92,13 @@
     </main>
 
     <footer class="footer">
-      <span class="footer-brand"><span class="footer-dot" aria-hidden="true"></span>DIAL · GLOBUS.studio</span>
+      <span class="footer-brand">
+        <span class="footer-dot" aria-hidden="true"></span>
+        DIAL · GLOBUS.studio (Yevhen Leonidov)
+        <a class="footer-link" href="https://github.com/GLOBUS-studio/Chrome-Dial"
+           target="_blank" rel="noopener noreferrer"
+           aria-label="Dial Tiles on GitHub">GitHub ↗</a>
+      </span>
       <span class="footer-hint" data-i18n="footerHint">Ctrl+K add · / search · drag to reorder</span>
     </footer>
   </div>
@@ -269,6 +277,7 @@
   </div>
 
   <script src="i18n.js"></script>
+  <script src="locales/index.js"></script>
   <script src="dial.js"></script>
 </body>
 </html>

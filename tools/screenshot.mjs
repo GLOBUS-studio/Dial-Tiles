@@ -36,6 +36,38 @@ try {
 
 const mockSource = readFileSync(path.join(root, 'tests', 'mock-chrome.js'), 'utf8');
 
+// Favicon fixtures so docs/ screenshots show real brand marks without
+// depending on the network or on Chrome's local favicon cache.
+const faviconDir = path.join(here, 'favicons');
+const FAVICON_FILES = {
+  'github.com': 'github.png',
+  'notion.so': 'notion.png',
+  'figma.com': 'figma.png',
+  'linear.app': 'linear.png',
+  'youtube.com': 'youtube.png',
+  'vercel.com': 'vercel.png',
+  'dribbble.com': 'dribbble.png',
+  'developer.mozilla.org': 'mdn.png',
+  'globus.studio': 'globus.png',
+  'awwwards.com': 'awwwards.png',
+  'are.na': 'arena.png',
+  'dash.cloudflare.com': 'cloudflare.png'
+};
+
+async function mockFavicons(page) {
+  await page.route(/\/_favicon\//, async route => {
+    const target = new URL(route.request().url()).searchParams.get('pageUrl') || '';
+    let host = '';
+    try {
+      host = new URL(target).hostname.replace(/^www\./, '');
+    } catch { /* unknown target */ }
+    const file = FAVICON_FILES[host];
+    if (!file) return route.fulfill({ status: 404, body: '' });
+    const body = await readFile(path.join(faviconDir, file));
+    return route.fulfill({ status: 200, contentType: 'image/png', body });
+  });
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -145,6 +177,7 @@ async function main() {
 
     const light = await context.newPage();
     await prepare(light, 'light');
+    await mockFavicons(light);
     await light.goto(`${base}/dial.html`);
     await settle(light);
     await light.screenshot({ path: path.join(docs, 'screenshot.png'), fullPage: true });
@@ -158,6 +191,7 @@ async function main() {
 
     const dark = await context.newPage();
     await prepare(dark, 'dark');
+    await mockFavicons(dark);
     await dark.goto(`${base}/dial.html`);
     await settle(dark);
     await dark.screenshot({ path: path.join(docs, 'screenshot-dark.png'), fullPage: true });

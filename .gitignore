@@ -1,0 +1,19 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Tests
+tests/test-results/
+tests/playwright-report/
+tests/blob-report/
+
+# Packaged extension
+*.zip
+dist/

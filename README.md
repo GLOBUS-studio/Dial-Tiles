@@ -1,8 +1,11 @@
-# Dial Tiles — Chrome Extension
+# Dial Tiles
 
-Visual bookmark manager that replaces the new tab page with a fast, quiet tile grid.
-Redesigned in the GLOBUS.studio visual language: ink, red accent, Manrope / Montserrat,
-subtle grid, generous spacing.
+[![CI](https://github.com/GLOBUS-studio/Chrome-Dial/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/GLOBUS-studio/Chrome-Dial/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Visual bookmark manager that replaces the new tab page with a fast, quiet tile
+grid. Redesigned in the GLOBUS.studio visual language: ink, red accent,
+Manrope / Montserrat, subtle grid, generous spacing.
 
 ![Dial Tiles — light theme](docs/screenshot.png)
 
@@ -19,12 +22,13 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 - Drag & drop reordering within a group
 - Auto / Light / Dark theme (system preference + manual override + quick toggle)
 - Settings sheet: theme, language, grid size, gap, import / export
+- Automatic interface language detection (EN / RU / DE), with a manual override
 - Export / Import (JSON, schema v2) with Replace or Merge modes
 - Replace import asks for confirmation and rolls back on a failed write
 - Undo tile deletion (5-second window; deletion is saved immediately)
-- EN / RU / DE interface
 - Keyboard-accessible, visible focus states, reduced-motion support
 - Self-contained: bundled WOFF2 fonts, no external CSS/JS
+- Manifest V3 · no bundler · no runtime npm dependencies
 
 ---
 
@@ -55,10 +59,71 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 
 ---
 
+## Development
+
+There is no build step: Chrome loads the source files directly.
+
+```powershell
+# Unit / UI tests (Playwright)
+cd tests
+npm install
+npm run check     # locales, manifest and icons sanity check
+npx playwright test
+
+# Preview the UI in a normal browser with mocked storage
+cd tests
+node serve.mjs   # http://127.0.0.1:4173/dial.html
+```
+
+The test harness lives in `tests/` and is not loaded by the extension. CI runs
+the same suite on every push to `main` and on pull requests (see
+`.github/workflows/ci.yml`).
+
+To preview manually, `tests/serve.mjs` serves the repository root and
+`tests/mock-chrome.js` provides an in-memory `chrome.storage.sync` mock. It can
+also simulate a failed or partial write: set `window.__DIAL_FAIL_NEXT_SET__` or
+`window.__DIAL_FAIL_NEXT_SET_AFTER_WRITE__`.
+
+### Project structure
+
+```
+manifest.json          Manifest V3 entry point
+dial.html / dial.js    New tab page
+popup.html / popup.js  Toolbar popup
+styles.css             Design tokens and all UI styles
+i18n.js                Translation engine (auto-detect, plurals, DOM binding)
+locales/               UI translations, one readable file per language
+_locales/              Extension name / description per Chrome locale
+icons/                 Generated 16 / 32 / 48 / 128 px icons
+fonts/                 Bundled WOFF2 subsets
+docs/                  README screenshots
+tests/                 Playwright harness (dev only)
+tools/                 Screenshot script, repo checks, favicon fixtures
+```
+
+---
+
+## Adding a language
+
+1. Copy `locales/en.js` to `locales/<code>.js` and translate the values.
+2. Add the file to `locales/index.js`.
+3. Add `_locales/<code>/messages.json` for the Chrome extension metadata.
+
+No build step or other code changes are required. `locales/en.js` is the
+reference dictionary — keep the same keys in every locale. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+The interface language is detected from Chrome / the browser on first run. If
+the user picks a language explicitly, that choice is saved to
+`chrome.storage.sync` and used on every device.
+
+---
+
 ## Storage
 
 Uses `chrome.storage.sync` — data is synced across all signed-in Chrome devices.
-The only permissions are `storage` (tiles and settings) and `favicon` (local favicon cache).
+The only permissions are `storage` (tiles and settings) and `favicon` (local
+favicon cache).
 
 | Key | Content |
 |---|---|
@@ -66,10 +131,11 @@ The only permissions are `storage` (tiles and settings) and `favicon` (local fav
 | `group_<id>` | `TileObject[]` — tiles for that group |
 | `theme` | `'auto' \| 'light' \| 'dark'` |
 | `gridSize` / `gridGap` | `'small' \| 'medium' \| 'large'` |
-| `lang` | `'en' \| 'ru' \| 'de'` |
+| `lang` | `'en' \| 'ru' \| 'de'` (absent until the user picks one) |
 
 **Limits:** 80 tiles per group · ~12 groups · 8 192 bytes per storage key.
-Quota checks count UTF-8 bytes, so Cyrillic names and non-ASCII URLs are measured correctly.
+Quota checks count UTF-8 bytes, so Cyrillic names and non-ASCII URLs are
+measured correctly.
 
 ---
 
@@ -89,6 +155,13 @@ Quota checks count UTF-8 bytes, so Cyrillic names and non-ASCII URLs are measure
 
 ---
 
+## Privacy
+
+No analytics, no tracking, no third-party favicon service. Bookmarks and
+settings stay in Chrome sync. Read the full [privacy policy](PRIVACY.md).
+
+---
+
 ## Design system
 
 | Token | Value |
@@ -100,37 +173,8 @@ Quota checks count UTF-8 bytes, so Cyrillic names and non-ASCII URLs are measure
 | Radius | 20px cards · 12px fields · 10px buttons |
 | Fonts | Manrope 600/700 · Montserrat 400/500/600/700 |
 
-Fonts live in `fonts/` (latin + cyrillic subsets) and are loaded with `@font-face`.
-Theme tokens are in `styles.css`; no build step is required.
-
----
-
-## Tests (not part of CI)
-
-The `tests/` folder is a local-only Playwright harness. It is **not** wired into CI and is
-not loaded by the extension.
-
-```powershell
-cd tests
-npm install
-npx playwright test
-```
-
-What is covered: rendering, add / edit / delete + undo, search, groups, grid / theme /
-language settings, import, keyboard shortcuts, popup. `tests/regressions.spec.js` adds
-quota and failed-write handling, import confirmation / rollback, multi-tab storage sync,
-favicon source, drag rules and pluralization.
-
-`tests/mock-chrome.js` provides an in-memory `chrome.storage.sync` mock so the UI can run
-on a plain static server. It can also simulate a failed or partial write for regression
-tests: set `window.__DIAL_FAIL_NEXT_SET__` or `window.__DIAL_FAIL_NEXT_SET_AFTER_WRITE__`.
-
-To preview manually:
-
-```powershell
-cd tests
-node serve.mjs   # http://127.0.0.1:4173/dial.html
-```
+Fonts live in `fonts/` (latin + cyrillic subsets) and are loaded with
+`@font-face`. Theme tokens are in `styles.css`; no build step is required.
 
 ---
 
@@ -144,13 +188,11 @@ cd ..
 node tools/screenshot.mjs
 ```
 
-It writes `docs/screenshot.png`, `docs/screenshot-dark.png`, `docs/screenshot-settings.png`
-and `docs/screenshot-popup.png`.
+It writes `docs/screenshot.png`, `docs/screenshot-dark.png`,
+`docs/screenshot-settings.png` and `docs/screenshot-popup.png`.
 
 ---
 
-## Tech stack
+## License
 
-Vanilla JS (ES2020+) · HTML5 · CSS3 Custom Properties · bundled WOFF2  
-Manifest V3 · No bundler · No runtime npm · No external dependencies  
-Playwright is a dev-only dependency inside `tests/`.
+MIT © 2026 GLOBUS.studio (Yevhen Leonidov). See [LICENSE](LICENSE).

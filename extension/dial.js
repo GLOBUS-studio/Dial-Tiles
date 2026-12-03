@@ -325,11 +325,50 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ==================== FAVICON ====================
-  const FAVICON_FALLBACK =
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' rx='15' fill='%23182735'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%23EA4335' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='3.5' fill='%23EA4335'/%3E%3C/svg%3E";
+  // Bundled icons keep the default tiles predictable even when Chrome's local
+  // favicon cache is empty on a fresh profile.
+  const BUNDLED_FAVICONS = {
+    'google.com': 'google.png',
+    'mail.google.com': 'gmail.png',
+    'wikipedia.org': 'wikipedia.png',
+    'github.com': 'github.png',
+    'chatgpt.com': 'chatgpt.png',
+    'claude.ai': 'claude.png',
+    'reddit.com': 'reddit.png',
+  };
+
+  function getBundledFavicon(tile) {
+    const file = BUNDLED_FAVICONS[getHost(tile.url)];
+    if (!file || !chrome.runtime || typeof chrome.runtime.getURL !== 'function') return '';
+    return chrome.runtime.getURL(`icons/favicons/${file}`);
+  }
+
+  function getMonogramIcon(tile) {
+    const label = (Array.from(tile.name.trim())[0] || '?').toUpperCase();
+    const safe = label.replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+    const palette = ['#182735', '#EA4335', '#2F6F6B', '#5A4B8A', '#A85C2A', '#3F5C7A'];
+    const source = getHost(tile.url) || tile.name;
+    let hash = 0;
+    for (const ch of source) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    const background = palette[hash % palette.length];
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">` +
+      `<rect width="64" height="64" rx="15" fill="${background}"/>` +
+      `<text x="32" y="43" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" ` +
+      `font-size="30" font-weight="700" fill="#ffffff">${safe}</text></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+
+  function getFaviconFallback(tile) {
+    return getBundledFavicon(tile) || getMonogramIcon(tile);
+  }
 
   function getFaviconUrl(tile) {
     if (tile.icon && isValidHttpUrl(tile.icon)) return tile.icon;
+    const bundled = getBundledFavicon(tile);
+    if (bundled) return bundled;
     try {
       const pageUrl = new URL(tile.url).href;
       // Chrome's local favicon cache: no third-party request, no hostname leak.
@@ -338,8 +377,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           `/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=64`
         );
       }
-    } catch { /* fall through to the bundled fallback */ }
-    return FAVICON_FALLBACK;
+    } catch { /* fall through to the monogram fallback */ }
+    return getMonogramIcon(tile);
   }
 
   // ==================== CONFIRM / INPUT MODALS ====================
@@ -920,11 +959,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const faviconEl = document.createElement('img');
       faviconEl.className = 'favicon';
-      faviconEl.src = getFaviconUrl(tile);
       faviconEl.alt = '';
       faviconEl.width = 24;
       faviconEl.height = 24;
-      faviconEl.addEventListener('error', () => { faviconEl.src = FAVICON_FALLBACK; }, { once: true });
+      faviconEl.addEventListener('error', () => {
+        const fallback = getFaviconFallback(tile);
+        if (faviconEl.src !== fallback) {
+          faviconEl.src = fallback;
+        } else {
+          faviconEl.src = getMonogramIcon(tile);
+        }
+      }, { once: true });
+      faviconEl.src = getFaviconUrl(tile);
 
       const metaEl = document.createElement('span');
       metaEl.className = 'tile-meta';

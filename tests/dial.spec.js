@@ -127,6 +127,13 @@ test.describe('Dial new tab', () => {
 
     const names = ['Google', 'Gmail', 'Wikipedia', 'GitHub', 'ChatGPT', 'Claude', 'Reddit'];
     await expect(page.locator('.tile-name')).toHaveText(names);
+    await expect(page.locator('.tile-icon img').first())
+      .toHaveAttribute('src', /icons\/favicons\/google\.png/);
+    await expect.poll(async () =>
+      page.locator('.tile-icon img').evaluateAll(images =>
+        images.every(image => image.complete && image.naturalWidth > 0)
+      )
+    ).toBe(true);
 
     const data = await storage(page);
     expect(data.groups_meta).toEqual([{ id: 'default', name: 'General' }]);

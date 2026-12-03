@@ -87,8 +87,9 @@ promo tile improves how the listing looks in the store.
 
 - `storage`: Stores bookmark tiles, groups and preferences in
   `chrome.storage.sync` so they follow the user across signed-in Chrome devices.
-- `favicon`: Displays site icons from Chrome's local favicon cache. The extension
-  does not contact third-party favicon services.
+- `favicon`: Displays site icons from Chrome's local favicon cache. Default
+  tiles use small icons bundled with the extension. No third-party favicon
+  service is contacted.
 
 There are no host permissions.
 

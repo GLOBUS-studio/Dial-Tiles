@@ -15,7 +15,7 @@ Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [d
 
 ## Features
 
-- Tile-based bookmarks with favicons from Chrome's local cache (no third-party requests)
+- Tile-based bookmarks with bundled default icons and Chrome's local favicon cache (no third-party requests)
 - Command bar: search across names and URLs, `/` to focus
 - Add / edit in a focused modal, `Ctrl+K` from anywhere
 - Multiple groups (pill tab bar) with unlimited tiles per group
@@ -98,7 +98,7 @@ extension/             Unpacked add-on - load this folder in Chrome
   i18n.js              Translation engine (auto-detect, plurals, DOM binding)
   locales/             UI translations, one readable file per language
   _locales/            Extension name / description per Chrome locale
-  icons/               Generated 16 / 32 / 48 / 128 px icons
+  icons/               Generated app icons + bundled default favicons
   fonts/               Bundled WOFF2 subsets
 docs/                  README screenshots
 docs/store/            Chrome Web Store screenshots and promo images

@@ -292,13 +292,16 @@ test.describe('Undo', () => {
 });
 
 test.describe('Favicons', () => {
-  test('uses the local Chrome favicon cache instead of Google', async ({ page }) => {
+  test('uses the local Chrome favicon cache for non-bundled sites', async ({ page }) => {
     await page.route('**/_favicon/**', route => route.fulfill({
       status: 200,
       contentType: 'image/png',
       body: PNG_1X1
     }));
-    await openDial(page);
+    await openDial(page, {
+      ...defaultSeed,
+      group_default: [{ name: 'Example', url: 'https://example.com' }]
+    });
 
     const src = await page.locator('.favicon').first().getAttribute('src');
     expect(src).toContain('/_favicon/?pageUrl=');

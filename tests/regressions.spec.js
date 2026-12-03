@@ -371,6 +371,45 @@ test.describe('Translations', () => {
     expect(msg).toBe('Delete "A$&B"?');
   });
 
+  test('re-translates the automatic default group name on a language switch', async ({ page }) => {
+    await openDial(page, {
+      ...defaultSeed,
+      lang: 'ru',
+      groups_meta: [{ id: 'default', name: 'Общее' }, { id: 'work', name: 'Work' }]
+    });
+    await expect(page.locator('#groupTitle')).toHaveText('Общее');
+
+    await page.evaluate(() => new Promise(resolve => setLanguage('en', resolve)));
+
+    await expect(page.locator('#groupTitle')).toHaveText('General');
+    await expect(page.locator('.group-tab').filter({ hasText: 'General' })).toHaveCount(1);
+    await expect.poll(async () => (await storage(page)).groups_meta[0].name).toBe('General');
+  });
+
+  test('re-translates an automatic default group name when the page loads', async ({ page }) => {
+    await openDial(page, {
+      ...defaultSeed,
+      lang: 'en',
+      groups_meta: [{ id: 'default', name: 'Общее' }, { id: 'work', name: 'Work' }]
+    });
+
+    await expect(page.locator('#groupTitle')).toHaveText('General');
+    await expect.poll(async () => (await storage(page)).groups_meta[0].name).toBe('General');
+  });
+
+  test('keeps a custom default group name on a language switch', async ({ page }) => {
+    await openDial(page, {
+      ...defaultSeed,
+      lang: 'ru',
+      groups_meta: [{ id: 'default', name: 'Моя папка' }, { id: 'work', name: 'Work' }]
+    });
+
+    await page.evaluate(() => new Promise(resolve => setLanguage('en', resolve)));
+
+    await expect(page.locator('#groupTitle')).toHaveText('Моя папка');
+    await expect.poll(async () => (await storage(page)).groups_meta[0].name).toBe('Моя папка');
+  });
+
   test('uses Russian plural forms for bookmark counts', async ({ page }) => {
     await openDial(page, { ...defaultSeed, lang: 'ru' });
     await expect(page.locator('#groupMeta')).toContainText('3 закладки');

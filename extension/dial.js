@@ -118,6 +118,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyI18n();
     langSelectEl.value = getCurrentLang();
     updateTileModalLabels();
+    localizeDefaultGroupName();
     renderTabBar();
     renderTiles(cachedTiles);
   });
@@ -673,6 +674,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const group = groupsMeta.find(g => g.id === activeGroupId);
     groupTitleEl.textContent = group ? group.name : t('defaultGroupName');
     groupMetaEl.textContent = t('groupMeta', total);
+  }
+
+  // The default group is created with the interface language of that moment.
+  // Re-translate its name when the language changes, but only while it still
+  // has an automatic name, so a name the user typed is never overwritten.
+  function localizeDefaultGroupName() {
+    const defaultGroup = groupsMeta.find(g => g.id === 'default');
+    if (!defaultGroup) return;
+    const localized = t('defaultGroupName');
+    if (defaultGroup.name === localized) return;
+    if (!isDefaultGroupName(defaultGroup.name)) return;
+    defaultGroup.name = localized;
+    saveGroupsMeta(groupsMeta);
   }
 
   // ==================== TABS ====================
@@ -1575,6 +1589,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ==================== INIT ====================
   await loadAllData();
+  localizeDefaultGroupName();
   renderTabBar();
   const initialTiles = getActiveTiles();
   cachedTiles = initialTiles;

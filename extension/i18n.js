@@ -127,6 +127,15 @@ function getCurrentLang() {
   return _currentLang;
 }
 
+// True when `name` is one of the built-in "General" group names. The default
+// group is stored with a translated name, so this lets callers tell an
+// automatic name (safe to re-translate) from a name the user typed.
+function isDefaultGroupName(name) {
+  return Object.keys(TRANSLATIONS).some(code =>
+    TRANSLATIONS[code].defaultGroupName === name
+  );
+}
+
 // Match the browser / Chrome UI language against the bundled translations.
 // Falls back to English when there is no bundle for that language.
 function detectLanguage() {

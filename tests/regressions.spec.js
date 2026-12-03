@@ -385,4 +385,22 @@ test.describe('Translations', () => {
     }));
     await expect(page.locator('#groupMeta')).toContainText('5 закладок');
   });
+
+  test('uses Ukrainian plural forms for bookmark counts', async ({ page }) => {
+    await openDial(page, { ...defaultSeed, lang: 'uk' });
+    await expect(page.locator('#groupMeta')).toContainText('3 закладки');
+
+    await page.evaluate(() => chrome.storage.sync.set({
+      group_default: [{ name: 'One', url: 'https://one.example' }]
+    }));
+    await expect(page.locator('#groupMeta')).toContainText('1 закладка');
+
+    await page.evaluate(() => chrome.storage.sync.set({
+      group_default: Array.from({ length: 5 }, (_, i) => ({
+        name: `Tile ${i}`,
+        url: `https://e${i}.example`
+      }))
+    }));
+    await expect(page.locator('#groupMeta')).toContainText('5 закладок');
+  });
 });

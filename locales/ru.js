@@ -79,7 +79,7 @@ registerLocale('ru', "Русский", {
   "msgGroupDeleted": "Группа \"$1\" удалена",
   "msgSaved": "Сохранено",
   "ariaHome": "Главная Dial Tiles",
-  "eyebrow": "GLOBUS.studio · новая вкладка",
+  "eyebrow": "новая вкладка",
   "heroTitle": "Твой старт.",
   "heroSub": "Меньше шума. Больше порядка. Всё, что вы открываете, - в одном месте.",
   "shortcutAdd": "быстрое добавление",

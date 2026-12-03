@@ -67,7 +67,7 @@ registerLocale('en', "English", {
   "msgGroupDeleted": "Group \"$1\" deleted",
   "msgSaved": "Saved",
   "ariaHome": "Dial Tiles home",
-  "eyebrow": "GLOBUS.studio · new tab",
+  "eyebrow": "new tab",
   "heroTitle": "Your dial.",
   "heroSub": "Less noise. More order. Everything you open - in one place.",
   "shortcutAdd": "quick add",

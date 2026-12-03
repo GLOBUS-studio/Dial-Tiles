@@ -234,6 +234,16 @@ test.describe('Dial new tab', () => {
     await expect(page.locator('#confirmModal')).toBeHidden();
     await expect(page.locator('.tile')).toHaveCount(3);
   });
+
+  test('hero subtitle stays on one line on desktop', async ({ page }) => {
+    await openDial(page, { ...defaultSeed, lang: 'ru' });
+    const lines = await page.locator('.hero-sub').evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
+  });
 });
 
 test.describe('Language', () => {
@@ -247,5 +257,19 @@ test.describe('Language', () => {
 
     await expect(page.locator('.hero h1')).toHaveText('Dein Dial.');
     await expect(page.locator('#langSelect')).toHaveValue('de');
+  });
+});
+
+test.describe('Language: Ukrainian', () => {
+  test.use({ locale: 'uk-UA' });
+
+  test('auto-detects Ukrainian on first run', async ({ page }) => {
+    const seed = { ...defaultSeed };
+    delete seed.lang;
+
+    await openDial(page, seed);
+
+    await expect(page.locator('.hero h1')).toHaveText('Твій старт.');
+    await expect(page.locator('#langSelect')).toHaveValue('uk');
   });
 });

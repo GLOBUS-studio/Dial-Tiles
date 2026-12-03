@@ -8,5 +8,6 @@
 window.DIAL_LOCALE_FILES = [
   'locales/en.js',
   'locales/ru.js',
-  'locales/de.js'
+  'locales/de.js',
+  'locales/uk.js'
 ];

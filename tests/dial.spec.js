@@ -1,0 +1,167 @@
+import { test, expect } from '@playwright/test';
+import { openDial, storage, tileByName } from './helpers.js';
+
+test.describe('Dial new tab', () => {
+  test('renders groups, tiles and counts', async ({ page }) => {
+    await openDial(page);
+    await expect(page.locator('.tile')).toHaveCount(3);
+    await expect(page.locator('#groupTitle')).toHaveText('General');
+    await expect(page.locator('.group-tab')).toHaveCount(2);
+    await expect(page.locator('#tileCount')).toHaveText('Tiles: 3 / 80');
+    await expect(page.locator('.tile-name').first()).toBeVisible();
+  });
+
+  test('adds a tile through the modal', async ({ page }) => {
+    await openDial(page);
+    await page.locator('#addTileBtn').click();
+    await expect(page.locator('#tileModal')).toBeVisible();
+    await page.locator('#tileName').fill('Example');
+    await page.locator('#tileUrl').fill('example.org');
+    await page.locator('#submitBtn').click();
+
+    await expect(page.locator('#tileModal')).toBeHidden();
+    await expect(tileByName(page, 'Example')).toBeVisible();
+    await expect(page.locator('.tile')).toHaveCount(4);
+
+    const data = await storage(page);
+    expect(data.group_default).toHaveLength(4);
+    expect(data.group_default[3]).toEqual({ name: 'Example', url: 'https://example.org' });
+  });
+
+  test('searches by name and URL and shows an empty state', async ({ page }) => {
+    await openDial(page);
+    await page.locator('#searchTiles').fill('fig');
+    await expect(page.locator('.tile')).toHaveCount(1);
+    await expect(page.locator('.tile-name')).toHaveText('Figma');
+    await expect(page.locator('#tileCount')).toHaveText('Tiles: 1 / 80');
+
+    await page.locator('#searchTiles').fill('nothing-like-this');
+    await expect(page.locator('.empty-state')).toBeVisible();
+    await expect(page.locator('.empty-state h3')).toHaveText('No matches');
+
+    await page.locator('#searchTiles').press('Escape');
+    await expect(page.locator('.tile')).toHaveCount(3);
+  });
+
+  test('edits an existing tile', async ({ page }) => {
+    await openDial(page);
+    const tile = tileByName(page, 'GitHub');
+    await tile.hover();
+    await tile.locator('.tile-actions .edit').click();
+    await expect(page.locator('#tileModal')).toBeVisible();
+    await expect(page.locator('#tileModalTitle')).toHaveText('Edit tile');
+    await page.locator('#tileName').fill('GitHub Enterprise');
+    await page.locator('#submitBtn').click();
+
+    await expect(tileByName(page, 'GitHub Enterprise')).toBeVisible();
+    const data = await storage(page);
+    expect(data.group_default[0].name).toBe('GitHub Enterprise');
+  });
+
+  test('deletes a tile with confirmation and restores it with undo', async ({ page }) => {
+    await openDial(page);
+    const tile = tileByName(page, 'Notion');
+    await tile.hover();
+    await tile.locator('.tile-actions .remove').click();
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    await page.locator('#confirmOk').click();
+
+    await expect(page.locator('.tile')).toHaveCount(2);
+    await expect(page.locator('#statusMsg')).toContainText('deleted');
+    await page.locator('.undo-btn').click();
+    await expect(page.locator('.tile')).toHaveCount(3);
+    await expect(tileByName(page, 'Notion')).toBeVisible();
+  });
+
+  test('creates and switches groups', async ({ page }) => {
+    await openDial(page);
+    await page.locator('.group-tab-add').click();
+    await page.locator('#inputModalField').fill('Reading');
+    await page.locator('#inputModalOk').click();
+
+    await expect(page.locator('.group-tab').filter({ hasText: 'Reading' })).toBeVisible();
+    await expect(page.locator('#groupTitle')).toHaveText('Reading');
+
+    await page.locator('.group-tab').filter({ hasText: 'Work' }).click();
+    await expect(page.locator('#groupTitle')).toHaveText('Work');
+    await expect(page.locator('.tile')).toHaveCount(2);
+    await expect(tileByName(page, 'Linear')).toBeVisible();
+  });
+
+  test('applies grid, theme and language settings', async ({ page }) => {
+    await openDial(page);
+    await page.locator('#settingsBtn').click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await expect(page.locator('#settingsModal h2')).toHaveText('Settings');
+
+    await page.locator('#gridSize').selectOption('small');
+    await expect(page.locator('#tiles')).toHaveClass(/size-small/);
+
+    await page.locator('#themeSelect').selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    await page.locator('#langSelect').selectOption('ru');
+    await expect(page.locator('.hero h1')).toHaveText('Твой старт.');
+    await expect(page.locator('#tileCount')).toHaveText('Плитки: 3 / 80');
+  });
+
+  test('imports a backup in replace mode', async ({ page }) => {
+    await openDial(page);
+    await page.locator('#settingsBtn').click();
+    await page.locator('#importTiles').click();
+    await expect(page.locator('#importOptions')).toBeVisible();
+
+    await page.locator('#importFile').setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({
+        schemaVersion: 2,
+        groups: [
+          { id: 'imported', name: 'Imported', tiles: [{ name: 'MDN', url: 'https://developer.mozilla.org' }] }
+        ],
+        gridSize: 'large',
+        gridGap: 'small'
+      }))
+    });
+
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await expect(page.locator('.group-tab').filter({ hasText: 'Imported' })).toBeVisible();
+    await expect(page.locator('#tiles')).toHaveClass(/size-large/);
+    await expect(tileByName(page, 'MDN')).toBeVisible();
+    await expect(page.locator('#statusMsg')).toContainText('Imported 1');
+  });
+
+  test('keyboard: Ctrl+K opens add modal, Escape closes it', async ({ page }) => {
+    await openDial(page);
+    await page.keyboard.press('Control+K');
+    await expect(page.locator('#tileModal')).toBeVisible();
+    await expect(page.locator('#tileName')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tileModal')).toBeHidden();
+  });
+
+  test('empty collection shows the first-tile call to action', async ({ page }) => {
+    await openDial(page, {
+      lang: 'en',
+      theme: 'light',
+      activeGroup: 'default',
+      groups_meta: [{ id: 'default', name: 'General' }],
+      group_default: []
+    });
+    await expect(page.locator('.empty-state')).toBeVisible();
+    await expect(page.locator('.empty-state h3')).toHaveText('Your dial is empty');
+    await page.locator('.empty-state .btn-accent').click();
+    await expect(page.locator('#tileModal')).toBeVisible();
+  });
+
+  test('mobile layout stays inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDial(page);
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+    await expect(page.locator('#searchTiles')).toBeVisible();
+    await expect(page.locator('.tile')).toHaveCount(3);
+  });
+});

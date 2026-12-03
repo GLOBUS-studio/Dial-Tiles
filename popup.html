@@ -2,24 +2,66 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Dial Tiles</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="popup-body">
-  <h1 data-i18n="heading">Dial Tiles</h1>
-  <button id="openDial" data-i18n="btnOpenDial">Open tiles</button>
-  <div class="popup-lang">
-    <label for="popupLangSelect" data-i18n="labelLanguage">Language:</label>
-    <select id="popupLangSelect"></select>
+  <div class="popup-shell">
+    <header class="popup-head">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect width="32" height="32" rx="9" fill="currentColor"/>
+            <circle cx="16" cy="16" r="7.25" stroke="#EA4335" stroke-width="2"/>
+            <circle cx="16" cy="16" r="2.25" fill="#EA4335"/>
+            <path d="M16 8.75V5.5M16 26.5v-3.25M8.75 16H5.5M26.5 16h-3.25" stroke="#EA4335" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">DIAL</span>
+          <span class="brand-sub">GLOBUS.studio</span>
+        </span>
+      </div>
+      <span class="eyebrow popup-eyebrow" data-i18n="labelCollection">Collection</span>
+    </header>
+
+    <section class="popup-hero">
+      <h1 data-i18n="heading">Dial Tiles</h1>
+      <p data-i18n="popupSub">Search, launch and organise your bookmarks from one quiet place.</p>
+    </section>
+
+    <button id="openDial" class="btn btn-accent popup-open" type="button">
+      <span data-i18n="btnOpenDial">Open tiles</span>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+
+    <div class="popup-divider"></div>
+
+    <div class="popup-settings">
+      <div class="popup-row">
+        <label for="popupThemeSelect" data-i18n="labelTheme">Theme</label>
+        <select id="popupThemeSelect">
+          <option value="auto"  data-i18n="themeAuto">Auto</option>
+          <option value="light" data-i18n="themeLight">Light</option>
+          <option value="dark"  data-i18n="themeDark">Dark</option>
+        </select>
+      </div>
+      <div class="popup-row">
+        <label for="popupLangSelect" data-i18n="labelLanguage">Language</label>
+        <select id="popupLangSelect"></select>
+      </div>
+    </div>
+
+    <div class="popup-hint">
+      <kbd>Ctrl</kbd><kbd>K</kbd>
+      <span data-i18n="shortcutAdd">quick add</span>
+    </div>
   </div>
-  <div class="popup-lang">
-    <label for="popupThemeSelect" data-i18n="labelTheme">Theme:</label>
-    <select id="popupThemeSelect">
-      <option value="auto"  data-i18n="themeAuto">Auto</option>
-      <option value="light" data-i18n="themeLight">Light</option>
-      <option value="dark"  data-i18n="themeDark">Dark</option>
-    </select>
-  </div>
+
   <script src="i18n.js"></script>
   <script src="popup.js"></script>
 </body>

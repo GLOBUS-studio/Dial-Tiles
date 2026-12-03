@@ -8,12 +8,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   const tileIconInput   = document.getElementById('tileIcon');
   const submitBtn       = document.getElementById('submitBtn');
   const cancelEditBtn   = document.getElementById('cancelEdit');
+  const addTileBtn      = document.getElementById('addTileBtn');
   const tilesDiv        = document.getElementById('tiles');
   const tabBar          = document.getElementById('tabBar');
   const searchInput     = document.getElementById('searchTiles');
   const gridSizeSelect  = document.getElementById('gridSize');
   const gridGapSelect   = document.getElementById('gridGap');
   const themeSelectEl   = document.getElementById('themeSelect');
+  const themeToggleBtn  = document.getElementById('themeToggle');
+  const settingsBtn     = document.getElementById('settingsBtn');
   const exportButton    = document.getElementById('exportTiles');
   const importButton    = document.getElementById('importTiles');
   const importFileInput = document.getElementById('importFile');
@@ -21,16 +24,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   const statusEl        = document.getElementById('statusMsg');
   const langSelectEl    = document.getElementById('langSelect');
   const tileCountEl     = document.getElementById('tileCount');
-  const confirmModalEl   = document.getElementById('confirmModal');
-  const confirmOverlayEl = document.getElementById('confirmOverlay');
-  const confirmTextEl    = document.getElementById('confirmText');
-  const confirmOkEl      = document.getElementById('confirmOk');
-  const confirmCancelEl  = document.getElementById('confirmCancel');
-  const inputModalEl     = document.getElementById('inputModal');
-  const inputModalTitle  = document.getElementById('inputModalTitle');
-  const inputModalField  = document.getElementById('inputModalField');
-  const inputModalOk     = document.getElementById('inputModalOk');
+  const groupTitleEl    = document.getElementById('groupTitle');
+  const groupMetaEl     = document.getElementById('groupMeta');
+
+  const overlay         = document.getElementById('modalOverlay');
+  const tileModal       = document.getElementById('tileModal');
+  const tileModalEyebrow = document.getElementById('tileModalEyebrow');
+  const tileModalTitle  = document.getElementById('tileModalTitle');
+  const closeTileModal  = document.getElementById('closeTileModal');
+  const settingsModal   = document.getElementById('settingsModal');
+  const closeSettings   = document.getElementById('closeSettings');
+  const doneSettings    = document.getElementById('doneSettings');
+  const confirmModal    = document.getElementById('confirmModal');
+  const confirmTextEl   = document.getElementById('confirmText');
+  const confirmOkEl     = document.getElementById('confirmOk');
+  const confirmCancelEl = document.getElementById('confirmCancel');
+  const inputModal      = document.getElementById('inputModal');
+  const inputModalTitle = document.getElementById('inputModalTitle');
+  const inputModalField = document.getElementById('inputModalField');
+  const inputModalOk    = document.getElementById('inputModalOk');
   const inputModalCancel = document.getElementById('inputModalCancel');
+  const importOptions   = document.getElementById('importOptions');
 
   // ==================== STATE ====================
   let groupsMeta    = [];   // [{id, name}]
@@ -41,21 +55,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   let dragSrcIdx    = null;
   let pendingUndo   = null; // {timer, tile, idx, groupId}
   let statusTimer   = null;
+  let activeModal   = null;
+  let currentTheme  = 'auto';
 
   const MAX_TILES      = 80;
   const SCHEMA_VERSION = 2;
 
-  // ==================== I18N INIT ====================
+  // ==================== I18N ====================
   await initI18n();
   applyI18n();
-
-  getSupportedLanguages().forEach(code => {
-    const opt = document.createElement('option');
-    opt.value = code;
-    opt.textContent = getLangName(code);
-    if (code === getCurrentLang()) opt.selected = true;
-    langSelectEl.appendChild(opt);
-  });
+  buildLanguageOptions();
 
   langSelectEl.addEventListener('change', () => {
     setLanguage(langSelectEl.value);
@@ -64,10 +73,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('langchange', () => {
     applyI18n();
     langSelectEl.value = getCurrentLang();
-    if (editIndex >= 0) submitBtn.textContent = t('btnSave');
+    updateTileModalLabels();
     renderTabBar();
     renderTiles(cachedTiles);
   });
+
+  function buildLanguageOptions() {
+    langSelectEl.textContent = '';
+    getSupportedLanguages().forEach(code => {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = getLangName(code);
+      if (code === getCurrentLang()) opt.selected = true;
+      langSelectEl.appendChild(opt);
+    });
+  }
 
   // ==================== UTILS ====================
   function isValidHttpUrl(url) {
@@ -91,28 +111,116 @@ document.addEventListener('DOMContentLoaded', async () => {
     return '_' + arr[0].toString(36) + arr[1].toString(36) + Date.now().toString(36);
   }
 
-  // ==================== THEME ====================
-  function applyTheme(theme) {
-    const html = document.documentElement;
-    html.removeAttribute('data-theme');
-    if (theme === 'dark' || theme === 'light') {
-      html.setAttribute('data-theme', theme);
-    }
-    if (themeSelectEl) themeSelectEl.value = theme || 'auto';
+  function getHost(url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./i, '');
+    } catch { return ''; }
   }
 
-  themeSelectEl.addEventListener('change', () => {
-    const theme = themeSelectEl.value;
+  function iconSvg(name) {
+    const icons = {
+      edit: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m14 6 3 3" stroke="currentColor" stroke-width="1.7"/></svg>',
+      remove: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M8 7l.7-2h6.6l.7 2M6.5 7l.8 12h9.4l.8-12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      plus: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+      empty: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M17 14v6M14 17h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      search: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
+    };
+    return icons[name] || '';
+  }
+
+  // ==================== THEME ====================
+  function applyTheme(theme) {
+    currentTheme = theme === 'light' || theme === 'dark' ? theme : 'auto';
+    const html = document.documentElement;
+    html.removeAttribute('data-theme');
+    if (currentTheme !== 'auto') html.setAttribute('data-theme', currentTheme);
+    if (themeSelectEl) themeSelectEl.value = currentTheme;
+  }
+
+  function saveTheme(theme) {
     chrome.storage.sync.set({ theme }, () => {
       if (!chrome.runtime.lastError) applyTheme(theme);
     });
+  }
+
+  themeSelectEl.addEventListener('change', () => saveTheme(themeSelectEl.value));
+
+  themeToggleBtn.addEventListener('click', () => {
+    const resolved = document.documentElement.getAttribute('data-theme')
+      || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    saveTheme(resolved === 'dark' ? 'light' : 'dark');
+  });
+
+  // ==================== MODALS ====================
+  let lastFocusedEl = null;
+
+  function openModal(modal, focusEl) {
+    if (activeModal && activeModal !== modal) activeModal.hidden = true;
+    lastFocusedEl = document.activeElement;
+    activeModal = modal;
+    overlay.hidden = false;
+    modal.hidden = false;
+    if (focusEl) window.requestAnimationFrame(() => focusEl.focus());
+  }
+
+  function closeModal(modal = activeModal) {
+    if (!modal) return;
+    modal.hidden = true;
+    if (activeModal === modal) activeModal = null;
+    if (!activeModal) {
+      overlay.hidden = true;
+      if (lastFocusedEl && document.contains(lastFocusedEl) && typeof lastFocusedEl.focus === 'function') {
+        lastFocusedEl.focus();
+      }
+      lastFocusedEl = null;
+    }
+  }
+
+  function closeAllModals() {
+    [tileModal, settingsModal, confirmModal, inputModal].forEach(m => { m.hidden = true; });
+    overlay.hidden = true;
+    activeModal = null;
+    lastFocusedEl = null;
+  }
+
+  function closeActiveModal() {
+    if (activeModal === tileModal) closeTileEditor();
+    else closeModal();
+  }
+
+  overlay.addEventListener('click', closeActiveModal);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && activeModal) {
+      e.preventDefault();
+      closeActiveModal();
+      return;
+    }
+
+    if (e.key === 'Tab' && activeModal) {
+      const focusables = Array.from(activeModal.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )).filter(el => el.offsetParent !== null);
+
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
   });
 
   // ==================== STATUS & UNDO ====================
   function clearStatus() {
     clearTimeout(statusTimer);
     statusEl.textContent = '';
-    statusEl.className   = '';
+    statusEl.className = 'toast';
     statusTimer = null;
   }
 
@@ -130,10 +238,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (undoData) {
       pendingUndo = undoData;
-      statusEl.className = 'status-undo';
+      statusEl.className = 'toast status-undo';
+
       const span = document.createElement('span');
-      span.textContent = msg + ' ';
+      span.textContent = msg;
+
       const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
       undoBtn.textContent = t('btnUndo');
       undoBtn.className = 'undo-btn';
       undoBtn.addEventListener('click', () => {
@@ -147,10 +258,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (undo.groupId === activeGroupId) {
           cachedTiles = tiles;
           renderTiles(tiles);
-          updateTileCounter(tiles.length);
         }
         clearStatus();
       });
+
       statusEl.appendChild(span);
       statusEl.appendChild(undoBtn);
       pendingUndo.timer = setTimeout(() => {
@@ -159,107 +270,143 @@ document.addEventListener('DOMContentLoaded', async () => {
       }, 5000);
     } else {
       statusEl.textContent = msg;
-      statusEl.className   = isError ? 'status-error' : 'status-ok';
-      statusTimer = setTimeout(clearStatus, 3500);
+      statusEl.className = 'toast ' + (isError ? 'status-error' : 'status-ok');
+      statusTimer = setTimeout(clearStatus, 3800);
     }
   }
 
   // ==================== FAVICON ====================
   const FAVICON_FALLBACK =
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16' rx='2' fill='%23bdbdbd'/%3E%3C/svg%3E";
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' rx='15' fill='%23182735'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%23EA4335' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='3.5' fill='%23EA4335'/%3E%3C/svg%3E";
 
   function getFaviconUrl(tile) {
     if (tile.icon && isValidHttpUrl(tile.icon)) return tile.icon;
     try {
       const { hostname } = new URL(tile.url);
-      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=32`;
+      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`;
     } catch { return FAVICON_FALLBACK; }
   }
 
-  // ==================== CONFIRM MODAL ====================
+  // ==================== CONFIRM / INPUT MODALS ====================
   function showConfirm(message, onConfirm) {
     confirmTextEl.textContent = message;
-    confirmModalEl.hidden     = false;
-    confirmOverlayEl.hidden   = false;
-    confirmOkEl.focus();
+    openModal(confirmModal, confirmOkEl);
 
-    function cleanup() {
-      confirmModalEl.hidden   = true;
-      confirmOverlayEl.hidden = true;
-      confirmOkEl.removeEventListener('click', onOk);
-      confirmCancelEl.removeEventListener('click', cleanup);
-      document.removeEventListener('keydown', onKey);
-      confirmOverlayEl.removeEventListener('click', cleanup);
-    }
-    function onOk()  { cleanup(); onConfirm(); }
-    function onKey(e) { if (e.key === 'Escape') cleanup(); }
-
-    confirmOkEl.addEventListener('click',     onOk);
-    confirmCancelEl.addEventListener('click', cleanup);
-    confirmOverlayEl.addEventListener('click', cleanup);
-    document.addEventListener('keydown', onKey);
+    confirmOkEl.onclick = () => {
+      closeModal(confirmModal);
+      onConfirm();
+    };
+    confirmCancelEl.onclick = () => closeModal(confirmModal);
   }
 
-  // ==================== INPUT MODAL (rename / add group) ====================
   function showInputModal(title, defaultValue, onConfirm) {
     inputModalTitle.textContent = title;
-    inputModalField.value       = defaultValue;
-    inputModalEl.hidden         = false;
-    confirmOverlayEl.hidden     = false;
-    inputModalField.focus();
-    inputModalField.select();
+    inputModalField.value = defaultValue || '';
+    openModal(inputModal, inputModalField);
+    window.requestAnimationFrame(() => {
+      inputModalField.focus();
+      inputModalField.select();
+    });
 
-    function cleanup() {
-      inputModalEl.hidden     = true;
-      confirmOverlayEl.hidden = true;
-      document.removeEventListener('keydown', onKey);
-      inputModalOk.removeEventListener('click', onOk);
-      inputModalCancel.removeEventListener('click', cleanup);
-      confirmOverlayEl.removeEventListener('click', cleanup);
-    }
-    function onOk() {
+    function submit() {
       const val = inputModalField.value.trim();
       if (!val) { inputModalField.focus(); return; }
-      cleanup();
+      closeModal(inputModal);
       onConfirm(val);
     }
-    function onKey(e) {
-      if (e.key === 'Enter')  { e.preventDefault(); onOk(); }
-      if (e.key === 'Escape') cleanup();
-    }
 
-    inputModalOk.addEventListener('click',     onOk);
-    inputModalCancel.addEventListener('click', cleanup, { once: true });
-    confirmOverlayEl.addEventListener('click', cleanup);
-    document.addEventListener('keydown', onKey);
+    inputModalOk.onclick = submit;
+    inputModalCancel.onclick = () => closeModal(inputModal);
+    inputModalField.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(inputModal); }
+    };
   }
 
+  // ==================== TILE MODAL ====================
+  function updateTileModalLabels() {
+    if (editIndex >= 0) {
+      tileModalEyebrow.textContent = t('modalEditEyebrow');
+      tileModalTitle.textContent = t('modalEditTitle');
+      submitBtn.textContent = t('btnSave');
+    } else {
+      tileModalEyebrow.textContent = t('modalAddEyebrow');
+      tileModalTitle.textContent = t('modalAddTitle');
+      submitBtn.textContent = t('btnAdd');
+    }
+  }
+
+  function resetForm() {
+    form.reset();
+    editIndex = -1;
+    updateTileModalLabels();
+    tilesDiv.querySelectorAll('.tile.editing').forEach(el => el.classList.remove('editing'));
+  }
+
+  function openAddTile() {
+    resetForm();
+    openModal(tileModal, tileNameInput);
+  }
+
+  function openEditTile(idx, tile) {
+    editIndex = idx;
+    tileNameInput.value = tile.name;
+    tileUrlInput.value = tile.url;
+    tileIconInput.value = tile.icon || '';
+    updateTileModalLabels();
+    openModal(tileModal, tileNameInput);
+    tilesDiv.querySelectorAll('.tile').forEach(el => el.classList.remove('editing'));
+    const el = tilesDiv.querySelector(`.tile[data-index="${idx}"]`);
+    if (el) el.classList.add('editing');
+  }
+
+  function closeTileEditor() {
+    resetForm();
+    closeModal(tileModal);
+  }
+
+  addTileBtn.addEventListener('click', openAddTile);
+  closeTileModal.addEventListener('click', closeTileEditor);
+  cancelEditBtn.addEventListener('click', closeTileEditor);
+
   // ==================== GRID SETTINGS ====================
+  function setGridClasses(size, gap) {
+    const sizes = ['small', 'medium', 'large'];
+    const sz = sizes.includes(size) ? size : 'medium';
+    const gp = sizes.includes(gap) ? gap : 'medium';
+    ['size-small', 'size-medium', 'size-large', 'gap-small', 'gap-medium', 'gap-large']
+      .forEach(c => tilesDiv.classList.remove(c));
+    tilesDiv.classList.add(`size-${sz}`, `gap-${gp}`);
+  }
+
   function applyGridSettings() {
     chrome.storage.sync.get({ gridSize: 'medium', gridGap: 'medium' }, s => {
       if (chrome.runtime.lastError) return;
       const validSizes = ['small', 'medium', 'large'];
       const sz = validSizes.includes(s.gridSize) ? s.gridSize : 'medium';
-      const gp = validSizes.includes(s.gridGap)  ? s.gridGap  : 'medium';
+      const gp = validSizes.includes(s.gridGap) ? s.gridGap : 'medium';
       gridSizeSelect.value = sz;
-      gridGapSelect.value  = gp;
-      tilesDiv.className   = `size-${sz} gap-${gp}`;
+      gridGapSelect.value = gp;
+      setGridClasses(sz, gp);
     });
   }
 
   function saveGridSettings() {
     const validSizes = ['small', 'medium', 'large'];
     const gridSize = validSizes.includes(gridSizeSelect.value) ? gridSizeSelect.value : 'medium';
-    const gridGap  = validSizes.includes(gridGapSelect.value)  ? gridGapSelect.value  : 'medium';
+    const gridGap  = validSizes.includes(gridGapSelect.value) ? gridGapSelect.value : 'medium';
     chrome.storage.sync.set({ gridSize, gridGap }, () => {
       if (chrome.runtime.lastError) {
         showStatus(t('errSaveSettings', chrome.runtime.lastError.message), true);
       }
     });
-    tilesDiv.className = `size-${gridSize} gap-${gridGap}`;
+    setGridClasses(gridSize, gridGap);
   }
 
-  // ==================== STORAGE (GROUPED) ====================
+  gridSizeSelect.addEventListener('change', saveGridSettings);
+  gridGapSelect.addEventListener('change', saveGridSettings);
+
+  // ==================== STORAGE ====================
   function getActiveTiles() {
     return tilesMap[activeGroupId] ? [...tilesMap[activeGroupId]] : [];
   }
@@ -296,15 +443,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     tilesMap      = { default: oldTiles };
     activeGroupId = 'default';
     chrome.storage.sync.set({
-      groups_meta:   groupsMeta,
-      activeGroup:   'default',
+      groups_meta: groupsMeta,
+      activeGroup: 'default',
       group_default: oldTiles,
     }, () => {
       if (!chrome.runtime.lastError) chrome.storage.sync.remove('tiles');
     });
   }
 
-  // ==================== LOAD ALL DATA ====================
+  // ==================== LOAD ====================
   async function loadAllData() {
     return new Promise(resolve => {
       chrome.storage.sync.get(null, allData => {
@@ -314,10 +461,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           return;
         }
 
-        // Apply theme
         applyTheme(allData.theme || 'auto');
 
-        // v1 migration
         if (allData.tiles && !allData.groups_meta) {
           migrateV1(Array.isArray(allData.tiles) ? allData.tiles : []);
         } else {
@@ -336,28 +481,29 @@ document.addEventListener('DOMContentLoaded', async () => {
           });
         }
 
-        // Grid settings
-        const gs = allData.gridSize || 'medium';
-        const gg = allData.gridGap  || 'medium';
-        gridSizeSelect.value = gs;
-        gridGapSelect.value  = gg;
-        tilesDiv.className   = `size-${gs} gap-${gg}`;
+        setGridClasses(allData.gridSize || 'medium', allData.gridGap || 'medium');
+        gridSizeSelect.value = allData.gridSize || 'medium';
+        gridGapSelect.value = allData.gridGap || 'medium';
 
         resolve();
       });
     });
   }
 
-  // ==================== TILE COUNTER ====================
-  // count    — displayed number (may be filtered by search)
-  // total    — real tile count used for Add button / at-limit indicator
+  // ==================== COUNTER / HEADER ====================
   function updateTileCounter(count, total = count) {
     tileCountEl.textContent = t('labelTileCount', count, MAX_TILES);
     submitBtn.disabled = (editIndex < 0) && (total >= MAX_TILES);
     tileCountEl.classList.toggle('at-limit', total >= MAX_TILES);
   }
 
-  // ==================== RENDER TABS ====================
+  function updateGroupHeader(total) {
+    const group = groupsMeta.find(g => g.id === activeGroupId);
+    groupTitleEl.textContent = group ? group.name : t('defaultGroupName');
+    groupMetaEl.textContent = t('groupMeta', total);
+  }
+
+  // ==================== TABS ====================
   function renderTabBar() {
     tabBar.textContent = '';
 
@@ -366,7 +512,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       wrapper.className = 'group-tab-wrapper';
 
       const btn = document.createElement('button');
-      btn.className   = 'group-tab' + (g.id === activeGroupId ? ' active' : '');
+      btn.type = 'button';
+      btn.className = 'group-tab' + (g.id === activeGroupId ? ' active' : '');
       btn.textContent = g.name;
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', String(g.id === activeGroupId));
@@ -374,6 +521,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.addEventListener('click', () => switchGroup(g.id));
 
       const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
       renameBtn.className = 'tab-action-btn tab-action-rename';
       renameBtn.textContent = '\u270E';
       renameBtn.title = t('btnRenameGroup');
@@ -384,6 +532,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
       deleteBtn.className = 'tab-action-btn tab-action-delete';
       deleteBtn.textContent = '\u2715';
       deleteBtn.title = t('btnDeleteGroup');
@@ -400,10 +549,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       tabBar.appendChild(wrapper);
     });
 
-    // Add group button
     const addBtn = document.createElement('button');
-    addBtn.className = 'group-tab group-tab-add';
-    addBtn.textContent = '+';
+    addBtn.type = 'button';
+    addBtn.className = 'group-tab-add';
+    addBtn.innerHTML = iconSvg('plus') + `<span>${t('btnAddGroup')}</span>`;
     addBtn.setAttribute('aria-label', t('btnAddGroup'));
     addBtn.title = t('btnAddGroup');
     addBtn.addEventListener('click', handleAddGroup);
@@ -413,15 +562,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   function switchGroup(id) {
     if (!groupsMeta.find(g => g.id === id)) return;
     if (pendingUndo) commitDelete();
-    editIndex     = -1;
+    editIndex = -1;
     activeGroupId = id;
     searchInput.value = '';
     chrome.storage.sync.set({ activeGroup: id });
+    closeAllModals();
     renderTabBar();
     const tiles = getActiveTiles();
     cachedTiles = tiles;
     renderTiles(tiles);
-    updateTileCounter(tiles.length);
     resetForm();
   }
 
@@ -446,6 +595,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         g.name = newName;
         saveGroupsMeta(groupsMeta);
         renderTabBar();
+        if (id === activeGroupId) updateGroupHeader((tilesMap[id] || []).length);
+        showStatus(t('msgGroupRenamed', newName));
       }
     });
   }
@@ -468,7 +619,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const tiles = getActiveTiles();
       cachedTiles = tiles;
       renderTiles(tiles);
-      updateTileCounter(tiles.length);
       showStatus(t('msgGroupDeleted', name));
     });
   }
@@ -528,11 +678,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           handleRemoveTile(idx, tile);
           break;
         case 'e':
-        case 'E': {
-          const el = allTiles[cur];
-          if (el) handleEditTile(idx, tile, el);
+        case 'E':
+          e.preventDefault();
+          handleEditTile(idx, tile);
           break;
-        }
         case 'ArrowRight':
         case 'ArrowDown': {
           e.preventDefault();
@@ -552,6 +701,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ==================== RENDER TILES ====================
+  function createEmptyState(query) {
+    const q = (query || '').trim();
+    const wrap = document.createElement('div');
+    wrap.className = 'empty-state';
+
+    const icon = document.createElement('div');
+    icon.className = 'empty-icon';
+    icon.innerHTML = iconSvg(q ? 'search' : 'empty');
+
+    const title = document.createElement('h3');
+    title.textContent = q ? t('emptySearchTitle') : t('emptyTitle');
+
+    const sub = document.createElement('p');
+    sub.textContent = q ? t('emptySearchSub', q) : t('emptySub');
+
+    wrap.appendChild(icon);
+    wrap.appendChild(title);
+    wrap.appendChild(sub);
+
+    if (!q) {
+      const cta = document.createElement('button');
+      cta.type = 'button';
+      cta.className = 'btn btn-accent';
+      cta.innerHTML = iconSvg('plus') + `<span>${t('btnAddFirst')}</span>`;
+      cta.addEventListener('click', openAddTile);
+      wrap.appendChild(cta);
+    }
+
+    return wrap;
+  }
+
   function renderTiles(tiles) {
     dragSrcIdx = null;
     tilesDiv.textContent = '';
@@ -559,11 +739,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
 
     if (tiles.length === 0 && !q) {
-      const emptyEl = document.createElement('p');
-      emptyEl.className   = 'empty-state';
-      emptyEl.textContent = t('emptyState');
-      tilesDiv.appendChild(emptyEl);
+      tilesDiv.appendChild(createEmptyState(''));
       updateTileCounter(0);
+      updateGroupHeader(0);
       return;
     }
 
@@ -572,51 +750,80 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (q && !tile.name.toLowerCase().includes(q) && !tile.url.toLowerCase().includes(q)) return;
       rendered++;
 
-      const tileEl     = document.createElement('div');
+      const tileEl = document.createElement('div');
       tileEl.className = 'tile';
+      tileEl.dataset.index = String(idx);
+      tileEl.style.setProperty('--i', String(rendered - 1));
       if (idx === editIndex) tileEl.classList.add('editing');
 
-      const contentEl     = document.createElement('div');
-      contentEl.className = 'tile-content';
+      const linkEl = document.createElement('a');
+      linkEl.className = 'tile-link';
+      linkEl.href = tile.url;
+      linkEl.target = '_blank';
+      linkEl.rel = 'noopener noreferrer';
+      linkEl.setAttribute('aria-label', t('ariaOpenTile', tile.name));
+
+      const iconEl = document.createElement('span');
+      iconEl.className = 'tile-icon';
 
       const faviconEl = document.createElement('img');
       faviconEl.className = 'favicon';
-      faviconEl.src       = getFaviconUrl(tile);
-      faviconEl.alt       = '';
-      faviconEl.width     = 16;
-      faviconEl.height    = 16;
+      faviconEl.src = getFaviconUrl(tile);
+      faviconEl.alt = '';
+      faviconEl.width = 24;
+      faviconEl.height = 24;
       faviconEl.addEventListener('error', () => { faviconEl.src = FAVICON_FALLBACK; }, { once: true });
 
-      const linkEl       = document.createElement('a');
-      linkEl.href        = tile.url;
-      linkEl.target      = '_blank';
-      linkEl.rel         = 'noopener noreferrer';
-      linkEl.textContent = tile.name;
+      const metaEl = document.createElement('span');
+      metaEl.className = 'tile-meta';
 
-      contentEl.appendChild(faviconEl);
-      contentEl.appendChild(linkEl);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'tile-name';
+      nameEl.textContent = tile.name;
 
-      const editBtn       = document.createElement('button');
-      editBtn.className   = 'edit';
-      editBtn.textContent = '\u270E';
+      const hostEl = document.createElement('span');
+      hostEl.className = 'tile-host';
+      hostEl.textContent = getHost(tile.url);
+
+      metaEl.appendChild(nameEl);
+      metaEl.appendChild(hostEl);
+
+      iconEl.appendChild(faviconEl);
+      linkEl.appendChild(iconEl);
+      linkEl.appendChild(metaEl);
+
+      const actionsEl = document.createElement('span');
+      actionsEl.className = 'tile-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'edit';
+      editBtn.innerHTML = iconSvg('edit');
       editBtn.setAttribute('aria-label', t('ariaEditTile', tile.name));
+      editBtn.title = t('ariaEditTile', tile.name);
       editBtn.addEventListener('click', e => {
         e.stopPropagation();
-        handleEditTile(idx, tile, tileEl);
+        e.preventDefault();
+        handleEditTile(idx, tile);
       });
 
-      const removeBtn       = document.createElement('button');
-      removeBtn.className   = 'remove';
-      removeBtn.textContent = '\u2715';
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'remove';
+      removeBtn.innerHTML = iconSvg('remove');
       removeBtn.setAttribute('aria-label', t('ariaRemoveTile', tile.name));
+      removeBtn.title = t('ariaRemoveTile', tile.name);
       removeBtn.addEventListener('click', e => {
         e.stopPropagation();
+        e.preventDefault();
         handleRemoveTile(idx, tile);
       });
 
-      tileEl.appendChild(contentEl);
-      tileEl.appendChild(editBtn);
-      tileEl.appendChild(removeBtn);
+      actionsEl.appendChild(editBtn);
+      actionsEl.appendChild(removeBtn);
+
+      tileEl.appendChild(linkEl);
+      tileEl.appendChild(actionsEl);
 
       addDragListeners(tileEl, idx);
       addKeyboardListeners(tileEl, idx, tile);
@@ -624,27 +831,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     if (rendered === 0 && q) {
-      const emptyEl = document.createElement('p');
-      emptyEl.className   = 'empty-state';
-      emptyEl.textContent = t('emptyState');
-      tilesDiv.appendChild(emptyEl);
+      tilesDiv.appendChild(createEmptyState(q));
     }
 
     updateTileCounter(q ? rendered : tiles.length, tiles.length);
+    updateGroupHeader(tiles.length);
   }
 
-  function handleEditTile(idx, tile, tileEl) {
-    editIndex             = idx;
-    tileNameInput.value   = tile.name;
-    tileUrlInput.value    = tile.url;
-    tileIconInput.value   = tile.icon || '';
-    submitBtn.textContent = t('btnSave');
-    submitBtn.disabled    = false;
-    cancelEditBtn.hidden  = false;
-    tileNameInput.focus();
-    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    tilesDiv.querySelectorAll('.tile').forEach(el => el.classList.remove('editing'));
-    tileEl.classList.add('editing');
+  function handleEditTile(idx, tile) {
+    openEditTile(idx, tile);
   }
 
   function handleRemoveTile(idx, tile) {
@@ -654,8 +849,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       tilesMap[activeGroupId] = tiles;
       cachedTiles = tiles;
       renderTiles(tiles);
-      updateTileCounter(tiles.length);
-      // Defer actual storage save — allow undo
       showStatus(t('msgUndoDelete', tile.name), false, {
         tile,
         idx,
@@ -665,23 +858,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ==================== FORM CRUD ====================
-  function resetForm() {
-    form.reset();
-    editIndex             = -1;
-    submitBtn.textContent = t('btnAdd');
-    cancelEditBtn.hidden  = true;
-    tilesDiv.querySelectorAll('.tile.editing').forEach(el => el.classList.remove('editing'));
-    const tiles = getActiveTiles();
-    submitBtn.disabled = tiles.length >= MAX_TILES;
-  }
-
   form.addEventListener('submit', e => {
     e.preventDefault();
     const name    = tileNameInput.value.trim();
     const rawUrl  = tileUrlInput.value.trim();
     const rawIcon = tileIconInput.value.trim();
     const formatted = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
-    const iconUrl   = rawIcon && isValidHttpUrl(rawIcon) ? rawIcon : undefined;
+    const iconUrl = rawIcon && isValidHttpUrl(rawIcon) ? rawIcon : undefined;
 
     if (!name) { showStatus(t('errEnterName'), true); return; }
     if (!isValidHttpUrl(formatted)) { showStatus(t('errEnterUrl'), true); return; }
@@ -698,58 +881,92 @@ document.addEventListener('DOMContentLoaded', async () => {
       tiles.push(iconUrl ? { name, url: formatted, icon: iconUrl } : { name, url: formatted });
     }
 
+    const wasEditing = editIndex >= 0;
     tilesMap[activeGroupId] = tiles;
     cachedTiles = tiles;
     saveTilesForGroup(activeGroupId, tiles);
-    renderTiles(tiles);
     resetForm();
-    showStatus(t('msgSaved'));
+    closeModal(tileModal);
+    renderTiles(tiles);
+    showStatus(t(wasEditing ? 'msgUpdated' : 'msgSaved'));
   });
 
-  cancelEditBtn.addEventListener('click', resetForm);
-
-  // Global keyboard shortcuts
+  // Global shortcuts
   document.addEventListener('keydown', e => {
-    // Escape — cancel edit
-    if (e.key === 'Escape' && editIndex >= 0) {
-      resetForm();
+    if (e.defaultPrevented) return;
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select'
+      || (document.activeElement && document.activeElement.isContentEditable);
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openAddTile();
       return;
     }
-    // Ctrl+K — focus add form
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      if (document.activeElement !== tileNameInput) {
-        e.preventDefault();
-        tileNameInput.focus();
-        form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    if (e.key === '/' && !typing && !activeModal) {
+      e.preventDefault();
+      searchInput.focus();
+      return;
+    }
+
+    if (e.key === 'Escape' && !activeModal) {
+      if (searchInput.value) {
+        searchInput.value = '';
+        renderTiles(cachedTiles);
+      } else if (editIndex >= 0) {
+        closeTileEditor();
       }
     }
   });
 
-  // ==================== GRID & SETTINGS LISTENERS ====================
-  gridSizeSelect.addEventListener('change', saveGridSettings);
-  gridGapSelect.addEventListener('change',  saveGridSettings);
+  // ==================== SEARCH ====================
+  searchInput.addEventListener('input', () => {
+    renderTiles(cachedTiles);
+  });
+
+  searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      searchInput.value = '';
+      renderTiles(cachedTiles);
+      searchInput.blur();
+    }
+  });
+
+  // ==================== SETTINGS ====================
+  function openSettings() {
+    openModal(settingsModal, closeSettings);
+  }
+
+  function closeSettingsModal() {
+    closeModal(settingsModal);
+  }
+
+  settingsBtn.addEventListener('click', openSettings);
+  closeSettings.addEventListener('click', closeSettingsModal);
+  doneSettings.addEventListener('click', closeSettingsModal);
 
   // ==================== EXPORT ====================
   function exportTilesData() {
     const exportGroups = groupsMeta.map(g => ({
-      id:    g.id,
-      name:  g.name,
+      id: g.id,
+      name: g.name,
       tiles: tilesMap[g.id] || [],
     }));
     const exportData = {
       schemaVersion: SCHEMA_VERSION,
-      groups:        exportGroups,
-      gridSize:      gridSizeSelect.value,
-      gridGap:       gridGapSelect.value,
-      exportDate:    new Date().toISOString(),
+      groups: exportGroups,
+      gridSize: gridSizeSelect.value,
+      gridGap: gridGapSelect.value,
+      exportDate: new Date().toISOString(),
     };
     try {
-      const blob    = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
       const blobUrl = URL.createObjectURL(blob);
       const isoDate = new Date().toISOString().slice(0, 10);
-      const a       = document.createElement('a');
-      a.href        = blobUrl;
-      a.download    = `dial_tiles_backup_${isoDate}.json`;
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `dial_tiles_backup_${isoDate}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -777,7 +994,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           showStatus(t('schemaVersionWarning', data.schemaVersion), false);
         }
 
-        // Normalize v1 and v2 formats
         let importedGroups;
         if (data.groups && Array.isArray(data.groups)) {
           importedGroups = data.groups;
@@ -792,15 +1008,15 @@ document.addEventListener('DOMContentLoaded', async () => {
           const keysToRemove = groupsMeta.map(g => `group_${g.id}`);
           chrome.storage.sync.remove(keysToRemove);
           groupsMeta = [];
-          tilesMap   = {};
+          tilesMap = {};
           let totalImported = 0;
-          let totalSkipped  = 0;
+          let totalSkipped = 0;
 
           importedGroups.forEach(g => {
             const valid = (g.tiles || []).filter(isValidTile);
             const capped = valid.slice(0, MAX_TILES);
             totalImported += capped.length;
-            totalSkipped  += (g.tiles || []).length - capped.length;
+            totalSkipped += (g.tiles || []).length - capped.length;
             const id = g.id || generateId();
             groupsMeta.push({ id, name: g.name || t('defaultGroupName') });
             tilesMap[id] = capped;
@@ -808,15 +1024,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
           if (groupsMeta.length === 0) {
             groupsMeta = [{ id: 'default', name: t('defaultGroupName') }];
-            tilesMap   = { default: [] };
+            tilesMap = { default: [] };
           }
 
           activeGroupId = groupsMeta[0].id;
           const toSave = {
             groups_meta: groupsMeta,
             activeGroup: activeGroupId,
-            gridSize:    data.gridSize || 'medium',
-            gridGap:     data.gridGap  || 'medium',
+            gridSize: data.gridSize || 'medium',
+            gridGap: data.gridGap || 'medium',
           };
           groupsMeta.forEach(g => { toSave[`group_${g.id}`] = tilesMap[g.id]; });
 
@@ -830,7 +1046,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const tiles = getActiveTiles();
             cachedTiles = tiles;
             renderTiles(tiles);
-            updateTileCounter(tiles.length);
             showStatus(
               totalSkipped
                 ? t('msgImportedSkipped', totalImported, totalSkipped)
@@ -838,8 +1053,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             );
           });
         } else {
-          // Merge by URL deduplication
-          let newCount  = 0;
+          let newCount = 0;
           let skipCount = 0;
 
           importedGroups.forEach(importedGroup => {
@@ -847,7 +1061,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               || groupsMeta.find(g => g.name === importedGroup.name)?.id
               || activeGroupId;
 
-            const existing     = [...(tilesMap[targetId] || [])];
+            const existing = [...(tilesMap[targetId] || [])];
             const existingUrls = new Set(existing.map(tile => tile.url));
 
             (importedGroup.tiles || []).filter(isValidTile).forEach(tile => {
@@ -869,7 +1083,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           cachedTiles = tiles;
           renderTabBar();
           renderTiles(tiles);
-          updateTileCounter(tiles.length);
           showStatus(t('msgMerged', newCount, skipCount));
         }
       } catch (err) {
@@ -879,17 +1092,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     reader.readAsText(file);
   }
 
-  // ==================== SEARCH ====================
-  searchInput.addEventListener('input', () => {
-    renderTiles(cachedTiles);
-  });
-
   // ==================== IMPORT/EXPORT BUTTONS ====================
   exportButton.addEventListener('click', exportTilesData);
 
   importButton.addEventListener('click', () => {
-    const opts = document.getElementById('importOptions');
-    opts.hidden = !opts.hidden;
+    importOptions.hidden = !importOptions.hidden;
   });
 
   chooseFileBtn.addEventListener('click', () => importFileInput.click());
@@ -904,15 +1111,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       importTilesData(file);
       e.target.value = '';
-      const opts = document.getElementById('importOptions');
-      if (opts) opts.hidden = true;
+      importOptions.hidden = true;
     }
   });
 
   // ==================== STORAGE SYNC ACROSS TABS ====================
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
-    if (changes.lang)  applyLanguageChange(changes.lang.newValue);
+    if (changes.lang) applyLanguageChange(changes.lang.newValue);
     if (changes.theme) applyTheme(changes.theme.newValue);
 
     const activeKey = `group_${activeGroupId}`;
@@ -921,11 +1127,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       tilesMap[activeGroupId] = newTiles;
       cachedTiles = newTiles;
       renderTiles(newTiles);
-      updateTileCounter(newTiles.length);
     }
     if (changes.groups_meta) {
       groupsMeta = changes.groups_meta.newValue || [];
       renderTabBar();
+      updateGroupHeader((tilesMap[activeGroupId] || []).length);
     }
     if (changes.gridSize || changes.gridGap) {
       applyGridSettings();
@@ -938,5 +1144,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   const initialTiles = getActiveTiles();
   cachedTiles = initialTiles;
   renderTiles(initialTiles);
-
 });

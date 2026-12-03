@@ -1,20 +1,29 @@
 # Dial Tiles — Chrome Extension
 
-Visual bookmark manager that replaces the new tab page with a customisable tile grid.
+Visual bookmark manager that replaces the new tab page with a fast, quiet tile grid.
+Redesigned in the GLOBUS.studio visual language: ink, red accent, Manrope / Montserrat,
+subtle grid, generous spacing.
+
+![Dial Tiles — light theme](docs/screenshot.png)
+
+Dark theme: [docs/screenshot-dark.png](docs/screenshot-dark.png) · Settings: [docs/screenshot-settings.png](docs/screenshot-settings.png) · Popup: [docs/screenshot-popup.png](docs/screenshot-popup.png)
 
 ---
 
 ## Features
 
 - Tile-based bookmarks with auto-loaded favicons
-- Multiple groups (tab bar) with unlimited tiles per group
+- Command bar: search across names and URLs, `/` to focus
+- Add / edit in a focused modal, `Ctrl+K` from anywhere
+- Multiple groups (pill tab bar) with unlimited tiles per group
 - Drag & drop reordering within a group
-- Auto/Light/Dark theme (system preference + manual override)
-- Full-text search across tile names and URLs
+- Auto / Light / Dark theme (system preference + manual override + quick toggle)
+- Settings sheet: theme, language, grid size, gap, import / export
 - Export / Import (JSON, schema v2) with Replace or Merge modes
 - Undo tile deletion (5-second window)
 - EN / RU / DE interface
-- Fully keyboard-accessible
+- Keyboard-accessible, visible focus states, reduced-motion support
+- Self-contained: bundled WOFF2 fonts, no external CSS/JS
 
 ---
 
@@ -33,11 +42,12 @@ Visual bookmark manager that replaces the new tab page with a customisable tile 
 
 | Key | Action |
 |---|---|
-| `Ctrl+K` / `Cmd+K` | Focus the "Add tile" name field |
-| `Escape` | Cancel tile editing |
-| `Tab` | Navigate between tiles |
-| `Enter` / `Space` | Open focused tile in new tab |
-| `E` | Start editing the focused tile |
+| `Ctrl+K` / `Cmd+K` | Open the "Add tile" modal |
+| `/` | Focus search |
+| `Escape` | Close modal / clear search / cancel editing |
+| `Tab` | Navigate between tiles and controls |
+| `Enter` / `Space` | Open focused tile in a new tab |
+| `E` | Edit the focused tile |
 | `Delete` / `Backspace` | Delete the focused tile (with confirm) |
 | `Arrow keys` | Move focus between tiles |
 | `Ctrl+Shift+D` | Open the extension popup |
@@ -76,7 +86,63 @@ Uses `chrome.storage.sync` — data is synced across all signed-in Chrome device
 
 ---
 
+## Design system
+
+| Token | Value |
+|---|---|
+| Ink | `#182735` / `#101820` |
+| Accent | `#EA4335` |
+| Surface | `#F6F7F8` |
+| Border | `#DDE1E6` |
+| Radius | 20px cards · 12px fields · 10px buttons |
+| Fonts | Manrope 600/700 · Montserrat 400/500/600/700 |
+
+Fonts live in `fonts/` (latin + cyrillic subsets) and are loaded with `@font-face`.
+Theme tokens are in `styles.css`; no build step is required.
+
+---
+
+## Tests (not part of CI)
+
+The `tests/` folder is a local-only Playwright harness. It is **not** wired into CI and is
+not loaded by the extension.
+
+```powershell
+cd tests
+npm install
+npx playwright test
+```
+
+What is covered: rendering, add / edit / delete + undo, search, groups, grid / theme /
+language settings, import, keyboard shortcuts, popup. `tests/mock-chrome.js` provides an
+in-memory `chrome.storage.sync` mock so the UI can run on a plain static server.
+
+To preview manually:
+
+```powershell
+cd tests
+node serve.mjs   # http://127.0.0.1:4173/dial.html
+```
+
+---
+
+## Screenshots
+
+The capture script lives in `tools/` and uses the same mock storage:
+
+```powershell
+cd tests && npm install   # once
+cd ..
+node tools/screenshot.mjs
+```
+
+It writes `docs/screenshot.png`, `docs/screenshot-dark.png`, `docs/screenshot-settings.png`
+and `docs/screenshot-popup.png`.
+
+---
+
 ## Tech stack
 
-Vanilla JS (ES2020+) · HTML5 · CSS3 Custom Properties  
-Manifest V3 · No bundler · No npm · No external dependencies
+Vanilla JS (ES2020+) · HTML5 · CSS3 Custom Properties · bundled WOFF2  
+Manifest V3 · No bundler · No runtime npm · No external dependencies  
+Playwright is a dev-only dependency inside `tests/`.

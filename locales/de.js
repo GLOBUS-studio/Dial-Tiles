@@ -69,7 +69,7 @@ registerLocale('de', "Deutsch", {
   "ariaHome": "Dial Tiles Startseite",
   "eyebrow": "GLOBUS.studio · neuer Tab",
   "heroTitle": "Dein Dial.",
-  "heroSub": "Ein ruhiger Ort für alles, was du öffnest. Suchen, starten, ordnen — ohne Ballast.",
+  "heroSub": "Weniger Lärm. Mehr Ordnung. Alles, was du öffnest - an einem Ort.",
   "shortcutAdd": "schnell hinzufügen",
   "ariaTheme": "Design wechseln",
   "settingsBtn": "Einstellungen",

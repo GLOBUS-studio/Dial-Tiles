@@ -69,7 +69,7 @@ registerLocale('en', "English", {
   "ariaHome": "Dial Tiles home",
   "eyebrow": "GLOBUS.studio · new tab",
   "heroTitle": "Your dial.",
-  "heroSub": "One quiet place for everything you open. Search, launch, organise — no clutter.",
+  "heroSub": "Less noise. More order. Everything you open - in one place.",
   "shortcutAdd": "quick add",
   "ariaTheme": "Toggle theme",
   "settingsBtn": "Settings",
